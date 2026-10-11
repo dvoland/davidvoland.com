@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importing Your Roster into QuickMark</title>
+<style>
+  :root { --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --accent: #0a84ff; --bg: #ffffff; --panel: #f5f5f7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #38383a; --accent: #409cff; --bg: #000000; --panel: #1c1c1e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 16px; }
+  h2 { font-size: 1.3rem; margin: 40px 0 12px; padding-top: 24px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 20px 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  ol { margin: 0 0 12px; padding-left: 1.4em; }
+  ol ul { margin: 4px 0 8px; padding-left: 1.2em; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  .video { margin: 24px 0 8px; }
+  .video video { display: block; width: 100%; height: auto; aspect-ratio: 1600 / 1112;
+                 border-radius: 14px; border: 1px solid var(--line); background: #0b1f3a; }
+  .video figcaption { margin-top: 8px; font-size: 0.9rem; color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .tier { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: #1d1d1f; }
+  .required { background: #f4b084; }
+  .recommended { background: #ffe699; }
+  .optional { background: #d9e1f2; }
+  pre { background: var(--panel); border-radius: 10px; padding: 14px 16px; overflow-x: auto;
+        font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Importing Your Roster into QuickMark</h1>
+  <p>QuickMark can import an Excel workbook (.xlsx) or a CSV file. It organizes the students and classes it recognizes.</p>
+  <p class="muted">You can pick a file in QuickMark (<strong>Import Roster › Choose Roster File</strong>) or share one to QuickMark from Mail, Files, or another app.</p>
+
+  <!-- VIDEO: self-hosted on GitHub Pages. Upload to quickmark/media/import-roster/ in the site repo:
+       QuickMark-Import-Roster-HowTo.mp4, poster.png, QuickMark-Import-Roster-HowTo.chapters.vtt.
+       Captions are burned into the video, so no captions <track> (it would show doubled captions). -->
+  <figure class="video">
+    <video controls playsinline preload="metadata" width="1600" height="1112"
+           poster="/quickmark/media/import-roster/poster.png"
+           aria-label="Video: How to import rosters from PowerTeacher Pro to QuickMark">
+      <source src="/quickmark/media/import-roster/QuickMark-Import-Roster-HowTo.mp4" type="video/mp4">
+      <track kind="chapters" src="/quickmark/media/import-roster/QuickMark-Import-Roster-HowTo.chapters.vtt" srclang="en" label="Chapters">
+      <p>Your browser can’t play this video. <a href="/quickmark/media/import-roster/QuickMark-Import-Roster-HowTo.mp4">Download the video (MP4, 27&nbsp;MB)</a>.</p>
+    </video>
+    <figcaption>Watch: importing a roster from PowerTeacher Pro into QuickMark (4:55). Captions are included in the video.</figcaption>
+  </figure>
+
+  <h2>Using PowerSchool?</h2>
+  <p>Create a Student Roster report in PowerTeacher Pro.</p>
+  <ol>
+    <li>Go to <strong>PowerTeacher Pro</strong>, <strong>Reports</strong>, then <strong>Student Roster</strong>.</li>
+    <li>Under <strong>Description → Classes</strong>, select all classes you would like to be included in QuickMark.</li>
+    <li>Under <strong>Display → Student Columns</strong>, add:
+      <ul>
+        <li><strong>Student Course</strong> <span class="muted">(Required)</span></li>
+        <li><strong>Student Grade Level</strong> <span class="muted">(Recommended)</span></li>
+        <li><strong>Student Home Phone</strong> <span class="muted">(Optional)</span></li>
+        <li><strong>Student Number</strong> <span class="muted">(Highly Recommended)</span></li>
+      </ul>
+    </li>
+    <li>For parent emails: Under <strong>Display → Contact Columns</strong>, add:
+      <ul>
+        <li><strong>Contact Name</strong> <span class="muted">(Required if you want parent emails)</span></li>
+        <li><strong>Contact Email</strong> <span class="muted">(Required if you want parent emails)</span></li>
+      </ul>
+      QuickMark uses each student’s <em>Current - Primary</em> email address.
+    </li>
+    <li>Find the <strong>Format</strong> tab (towards the top of the page), choose <strong>Excel</strong>, then create the report.</li>
+  </ol>
+  <p class="muted">Skip “Contact Phone” in favor of “Student Home Phone”. “Contact Phone” lists several numbers, while “Student Home Phone” lists only the household’s primary phone number.</p>
+
+  <h2>Having trouble getting it to your iPhone?</h2>
+  <p>Email the roster to yourself, text it to yourself, or AirDrop it from a computer. Then open it on your phone.</p>
+  <ol>
+    <li>Open the file, tap <strong>Share</strong>, and choose <strong>QuickMark</strong>.</li>
+    <li>Or save it to the Files app, then open QuickMark, go to <strong>Import Roster</strong>, and choose that file.</li>
+  </ol>
+
+  <h2>What QuickMark looks for</h2>
+  <p>It needs each student’s first name, last name, and class. A period is recommended so your classes sort in schedule order. These can be in separate columns or combined, such as Name (“Smith, Alex”) and Course (“3(A) Jr-Sr PE”).</p>
+  <p class="muted">Teach two classes with the same name? Add a Class Section column (like 1 and 2) to keep them apart. Leave Period blank for classes without one, like a team.</p>
+  <p>Student ID is optional, but recommended. QuickMark can use it to reliably recognize returning students across classes and preserve their previous history.</p>
+  <p>If the same Student ID appears in more than one class, QuickMark keeps one student and adds both classes.</p>
+  <p class="muted">Parent or guardian emails can be in more than one column, or on repeated rows for the same student. QuickMark keeps every address.</p>
+
+  <h2>Starting from scratch?</h2>
+  <p>Use QuickMark’s Excel template. In QuickMark, go to <strong>Import Roster</strong> and tap <strong>Get the Excel Template</strong> (it’s also under <strong>Need help?</strong>). Each column title says whether it’s Required, Recommended, or Optional, and the <strong>How to Use</strong> sheet shows an example.</p>
+  <!-- TEMPLATE DOWNLOAD: optionally upload QuickMark-Roster-Template.xlsx and link it here. -->
+  <table>
+    <thead><tr><th>Column</th><th>Tier</th></tr></thead>
+    <tbody>
+      <tr><td>First Name</td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Last Name</td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Class Name</td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Period</td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Student ID</td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Parent/Guardian Email</td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Grade</td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>Student Email</td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>Student Home Phone</td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>Class Section</td><td><span class="tier optional">Optional</span></td></tr>
+    </tbody>
+  </table>
+  <p class="muted">Fill in one row for each student in each class, and keep the header row as it is. QuickMark imports only the first sheet (Roster).</p>
+
+  <h2>Want to convert your spreadsheet to CSV?</h2>
+  <h3>Using Microsoft Excel</h3>
+  <ol>
+    <li>Open the roster in Excel.</li>
+    <li>Choose <strong>File → Save As</strong>, or <strong>Export</strong>.</li>
+    <li>Choose <strong>CSV UTF-8</strong> if you see it, otherwise <strong>CSV</strong>.</li>
+    <li>Import the CSV into QuickMark.</li>
+  </ol>
+  <h3>Using Google Sheets</h3>
+  <ol>
+    <li>Upload the roster to Google Drive.</li>
+    <li>Open it with Google Sheets.</li>
+    <li>Choose <strong>File → Download → Comma Separated Values (.csv)</strong>.</li>
+    <li>Import the downloaded CSV into QuickMark.</li>
+  </ol>
+
+  <h2>Creating your own CSV?</h2>
+  <p>A simple roster can look like this:</p>
+<pre>First Name,Last Name,Class Name,Period Number,Grade,Student ID
+Alex,Smith,Frosh PE,1,9,123456
+Maria,Lopez,Jr-Sr PE,3,11,234567
+Sam,Johnson,Strength Training,5,,345678</pre>
+</main>
+</body>
+</html>
