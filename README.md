@@ -23,6 +23,9 @@ Then visit [http://localhost:8000](http://localhost:8000).
 | `/quickmark/` | `quickmark/index.html` | QuickMark marketing page (App Store Marketing URL) |
 | `/quickmark/support` | `quickmark/support.html` | QuickMark support (App Store Support URL) |
 | `/quickmark/privacy` | `quickmark/privacy.html` | QuickMark privacy policy (App Store Privacy Policy URL) |
+| `/goofytunes/` | `goofytunes/index.html` | GoofyTunes marketing page (App Store Marketing URL) |
+| `/goofytunes/support` | `goofytunes/support.html` | GoofyTunes support (App Store Support URL) |
+| `/goofytunes/privacy` | `goofytunes/privacy.html` | GoofyTunes privacy policy (App Store Privacy Policy URL) |
 | `/dashtimer/` | `dashtimer/index.html` | Short pointer to [dashtimer.com](https://www.dashtimer.com) |
 
 Shared look: `css/styles.css`. Images: `assets/`.
