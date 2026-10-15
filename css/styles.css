@@ -484,3 +484,22 @@ h3 {
 .product-actions .coming-soon {
   align-self: center;
 }
+
+/* Screenshot sections that alternate text and image on wider screens */
+.feature-shot--split img {
+  width: min(100%, 16rem);
+  height: auto;
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.12);
+}
+
+@media (min-width: 48rem) {
+  .feature-shot--split {
+    display: grid;
+    grid-template-columns: 1fr 15rem;
+    gap: 2rem;
+    align-items: center;
+  }
+  .feature-shot--split img { margin: 0; }
+  .feature-shot--split:nth-of-type(even) { grid-template-columns: 15rem 1fr; }
+  .feature-shot--split:nth-of-type(even) img { order: -1; }
+}
