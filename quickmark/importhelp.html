@@ -87,39 +87,39 @@
   </ol>
   <p class="muted">Skip “Contact Phone” in favor of “Student Home Phone”. “Contact Phone” lists several numbers, while “Student Home Phone” lists only the household’s primary phone number.</p>
 
-  <h2>Having trouble getting it to your iPhone?</h2>
-  <p>Email the roster to yourself, text it to yourself, or AirDrop it from a computer. Then open it on your phone.</p>
-  <ol>
-    <li>Open the file, tap <strong>Share</strong>, and choose <strong>QuickMark</strong>.</li>
-    <li>Or save it to the Files app, then open QuickMark, go to <strong>Import Roster</strong>, and choose that file.</li>
-  </ol>
+  <h2>How to get the file onto your iPhone</h2>
+  <p>First, make your CSV or .xlsx file available on your iPhone. You can email it to yourself, AirDrop it to your phone, or save it to iCloud Drive or the Files app.</p>
+  <p>Then, get the file into the QuickMark app:</p>
+  <p><strong>Option 1</strong><br>In QuickMark, go to <strong>Settings &gt; Import Roster</strong>, tap <strong>“Choose Roster File”</strong>, and pick the file.</p>
+  <p><strong>Option 2</strong><br>Or, open the roster file on your iPhone, tap <strong>Share</strong>, and choose <strong>QuickMark</strong>.</p>
 
   <h2>What QuickMark looks for</h2>
   <p>It needs each student’s first name, last name, and class. A period is recommended so your classes sort in schedule order. These can be in separate columns or combined, such as Name (“Smith, Alex”) and Course (“3(A) Jr-Sr PE”).</p>
-  <p class="muted">Teach two classes with the same name? Add a Class Section column (like 1 and 2) to keep them apart. Leave Period blank for classes without one, like a team.</p>
+  <p class="muted">Teach two classes with the same name? Differentiate them with period numbers or class sections. Leave Period blank for classes without one, like a team.</p>
   <p>Student ID is optional, but recommended. QuickMark can use it to reliably recognize returning students across classes and preserve their previous history.</p>
   <p>If the same Student ID appears in more than one class, QuickMark keeps one student and adds both classes.</p>
   <p class="muted">Parent or guardian emails can be in more than one column, or on repeated rows for the same student. QuickMark keeps every address.</p>
 
-  <h2>Starting from scratch?</h2>
+  <h2>Want to build a roster file from scratch?</h2>
   <p>Use QuickMark’s Excel template. In QuickMark, go to <strong>Import Roster</strong> and tap <strong>Get the Excel Template</strong> (it’s also under <strong>Need help?</strong>). Each column title says whether it’s Required, Recommended, or Optional, and the <strong>How to Use</strong> sheet shows an example.</p>
   <!-- TEMPLATE DOWNLOAD: optionally upload QuickMark-Roster-Template.xlsx and link it here. -->
   <table>
     <thead><tr><th>Column</th><th>Tier</th></tr></thead>
     <tbody>
-      <tr><td>First Name</td><td><span class="tier required">Required</span></td></tr>
-      <tr><td>Last Name<span class="note">Or use one Name column, like “Smith, Alex”.</span></td><td><span class="tier required">Required</span></td></tr>
-      <tr><td>Class Name<span class="note">Period can be in the same column, like “3(A) PE”. Title that column Course.</span></td><td><span class="tier required">Required</span></td></tr>
-      <tr><td>Period<span class="note">A number, like 3. Keeps your classes in schedule order.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
-      <tr><td>Student ID<span class="note">Helps QuickMark recognize returning students.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
-      <tr><td>Parent/Guardian Email<span class="note">Powers the new parent email features.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
-      <tr><td>Grade</td><td><span class="tier optional">Optional</span></td></tr>
-      <tr><td>Student Email</td><td><span class="tier optional">Optional</span></td></tr>
-      <tr><td>Student Home Phone</td><td><span class="tier optional">Optional</span></td></tr>
-      <tr><td>Class Section</td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>First Name<span class="note">Also: First, Given Name, Student First Name</span></td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Last Name<span class="note">Also: Last, Surname, Student Last Name</span><span class="note">Or use one “Name” or “Student Name” column, last name first, like “Smith, Alex”.</span></td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Class Name<span class="note">Also: Class, Course Name</span><span class="note">Period can be in the same column, like “3(A) PE”. Title that column “Course”.</span></td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Period<span class="note">Also: Period Number, Per, Pd</span><span class="note">A number, like 3. Keeps your classes in schedule order.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Student ID<span class="note">Also: ID, SID, Student Number</span><span class="note">Helps QuickMark recognize returning students.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Parent/Guardian Email<span class="note">Also: Parent Email, Guardian Email, Contact Email, Mother Email, Father Email, and similar</span><span class="note">Powers the new parent email features.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Grade<span class="note">Also: Grade Level, Student Grade, Year</span><span class="note">The student’s year in school.</span></td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>Student Email<span class="note">Also: Email, Email Address, School Email, School Email Address, Student Email Address</span></td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>Student Home Phone<span class="note">Also: Home Phone, Phone, Phone Number, Telephone, and similar</span><span class="note">Cell, mobile and work numbers are skipped.</span></td><td><span class="tier optional">Optional</span></td></tr>
+      <tr><td>Class Section<span class="note">Also: Section, Section Label, Section Letter, Section Name</span><span class="note">Especially helpful when period numbers aren’t available. Letters, numbers or both, up to 6 characters, like 1, B or 1A.</span></td><td><span class="tier optional">Optional</span></td></tr>
     </tbody>
   </table>
   <p class="muted">Fill in one row for each student in each class, and keep the header row as it is. QuickMark imports only the first sheet (Roster).</p>
+  <p class="muted">Capital letters, dashes and underscores in column titles don’t matter, so “first_name” works too.</p>
 
   <h2>Want to convert your spreadsheet to CSV?</h2>
   <h3>Using Microsoft Excel</h3>
