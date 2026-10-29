@@ -27,7 +27,8 @@
                  border-radius: 14px; border: 1px solid var(--line); background: #0b1f3a; }
   .video figcaption { margin-top: 8px; font-size: 0.9rem; color: var(--muted); }
   table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; font-size: 0.95rem; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td .note { display: block; font-size: 0.85rem; color: var(--muted); }
   .tier { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: #1d1d1f; }
   .required { background: #f4b084; }
   .recommended { background: #ffe699; }
@@ -41,6 +42,12 @@
   <h1>Importing Your Roster into QuickMark</h1>
   <p>QuickMark can import an Excel workbook (.xlsx) or a CSV file. It organizes the students and classes it recognizes.</p>
   <p class="muted">You can pick a file in QuickMark (<strong>Import Roster › Choose Roster File</strong>) or share one to QuickMark from Mail, Files, or another app.</p>
+
+  <!-- PLATFORM GUIDES & VIDEO WALKTHROUGHS: add a guide (and, once recorded, its video) for each
+       school system here, e.g. Infinite Campus, Skyward, Aeries, Synergy, Google Classroom.
+       Keep PowerSchool below as the first guide. Only link videos that exist. -->
+  <h2 id="platform-guides">Platform guides &amp; video walkthroughs</h2>
+  <p>Step-by-step guides and videos for specific school systems. PowerSchool is first; more guides and videos are on the way.</p>
 
   <!-- VIDEO: self-hosted on GitHub Pages. Upload to quickmark/media/import-roster/ in the site repo:
        QuickMark-Import-Roster-HowTo.mp4, poster.png, QuickMark-Import-Roster-HowTo.chapters.vtt.
@@ -56,7 +63,7 @@
     <figcaption>Watch: importing a roster from PowerTeacher Pro into QuickMark (4:55). Captions are included in the video.</figcaption>
   </figure>
 
-  <h2>Using PowerSchool?</h2>
+  <h2 id="powerschool">Using PowerSchool?</h2>
   <p>Create a Student Roster report in PowerTeacher Pro.</p>
   <ol>
     <li>Go to <strong>PowerTeacher Pro</strong>, <strong>Reports</strong>, then <strong>Student Roster</strong>.</li>
@@ -101,11 +108,11 @@
     <thead><tr><th>Column</th><th>Tier</th></tr></thead>
     <tbody>
       <tr><td>First Name</td><td><span class="tier required">Required</span></td></tr>
-      <tr><td>Last Name</td><td><span class="tier required">Required</span></td></tr>
-      <tr><td>Class Name</td><td><span class="tier required">Required</span></td></tr>
-      <tr><td>Period</td><td><span class="tier recommended">Recommended</span></td></tr>
-      <tr><td>Student ID</td><td><span class="tier recommended">Recommended</span></td></tr>
-      <tr><td>Parent/Guardian Email</td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Last Name<span class="note">Or use one Name column, like “Smith, Alex”.</span></td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Class Name<span class="note">Period can be in the same column, like “3(A) PE”. Title that column Course.</span></td><td><span class="tier required">Required</span></td></tr>
+      <tr><td>Period<span class="note">A number, like 3. Keeps your classes in schedule order.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Student ID<span class="note">Helps QuickMark recognize returning students.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
+      <tr><td>Parent/Guardian Email<span class="note">Powers the new parent email features.</span></td><td><span class="tier recommended">Recommended</span></td></tr>
       <tr><td>Grade</td><td><span class="tier optional">Optional</span></td></tr>
       <tr><td>Student Email</td><td><span class="tier optional">Optional</span></td></tr>
       <tr><td>Student Home Phone</td><td><span class="tier optional">Optional</span></td></tr>
