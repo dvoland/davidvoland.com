@@ -47,7 +47,7 @@ There is no build step and no database.
 
 ## QuickMark screenshots
 
-iPhone marketing screenshots live in `quickmark/assets/` and are shown on `/quickmark/`.
+The 2.0 Paper & Ink iPhone App Store screenshots live in `quickmark/assets/` (`shot-01` through `shot-08`) and are shown on `/quickmark/`.
 
 ## App Store link
 

@@ -503,3 +503,12 @@ h3 {
   .feature-shot--split:nth-of-type(even) { grid-template-columns: 15rem 1fr; }
   .feature-shot--split:nth-of-type(even) img { order: -1; }
 }
+
+.whats-new {
+  padding: 2rem 0 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.whats-new h2 {
+  margin-top: 0;
+}
