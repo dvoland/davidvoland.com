@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join an OK Today circle</title>
+  <meta name="description" content="You’ve been invited to an OK Today family check-in circle. Open the app or type your 6-digit code to join.">
+  <link rel="canonical" href="https://davidvoland.com/oktoday/join">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="David Voland">
+  <meta property="og:title" content="Join an OK Today circle">
+  <meta property="og:description" content="You’ve been invited to an OK Today family check-in circle.">
+  <meta property="og:url" content="https://davidvoland.com/oktoday/join">
+  <meta property="og:image" content="https://davidvoland.com/assets/oktoday-icon.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Join an OK Today circle">
+  <meta name="twitter:description" content="You’ve been invited to an OK Today family check-in circle.">
+  <meta name="twitter:image" content="https://davidvoland.com/assets/oktoday-icon.png">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../../assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../../css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="../../">David Voland</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap prose">
+      <p class="kicker">OK Today</p>
+      <h1>You’ve been invited to OK Today</h1>
+      <p>OK Today is a simple family check-in app. Someone in your family invited you to their circle.</p>
+
+      <div id="has-code">
+        <p>Your join code</p>
+        <p id="code" class="tagline" style="font-size: 2.75rem; letter-spacing: 0.06em; font-variant-numeric: tabular-nums;"></p>
+        <p>If you already have OK Today, tap this link again on your iPhone or iPad, or open the app and type the code.</p>
+      </div>
+      <div id="no-code" hidden>
+        <p>This page is for a personal invite link, which includes a 6-digit code. If someone invited you, ask them to send their invite again, or type the code in the app.</p>
+      </div>
+
+      <h2>Install the app</h2>
+      <p>OK Today is coming soon for iPhone and iPad. If you’re part of a TestFlight test, install it from the invite Apple emailed you. After it’s installed, come back to this link or type the code in the app.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="../">OK Today</a>
+        <a href="../support">Support</a>
+        <a href="../privacy">Privacy</a>
+        <a href="../../">David Voland</a>
+      </nav>
+    </div>
+  </footer>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var raw = params.get('code') || '';
+      var digits = raw.replace(/\D/g, '').slice(0, 6);
+      var has = document.getElementById('has-code');
+      var none = document.getElementById('no-code');
+      var el = document.getElementById('code');
+      if (digits.length === 6) {
+        el.textContent = digits.slice(0, 3) + ' ' + digits.slice(3);
+        has.hidden = false;
+        none.hidden = true;
+        document.title = 'Join OK Today with code ' + el.textContent;
+      } else {
+        has.hidden = true;
+        none.hidden = false;
+      }
+    })();
+  </script>
+</body>
+</html>

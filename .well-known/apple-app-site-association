@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "DQLM65SCPL.com.DavidVoland.OKToday"
+        ],
+        "components": [
+          { "/": "/oktoday/join" },
+          { "/": "/oktoday/join/*" }
+        ]
+      }
+    ]
+  }
+}
