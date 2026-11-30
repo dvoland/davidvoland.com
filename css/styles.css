@@ -450,6 +450,21 @@ h3 {
   margin: 1.1rem 0 0;
 }
 
+/* Touch / default: keep the mailto button. Fine-pointer desktops get a plain email line instead. */
+.beta-ask-text {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .beta-ask-button {
+    display: none;
+  }
+
+  .beta-ask-text {
+    display: block;
+  }
+}
+
 .feature-shot {
   padding: 2rem 0;
   border-top: 1px solid var(--line);
