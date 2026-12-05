@@ -201,6 +201,11 @@ h3 {
   color: var(--muted);
 }
 
+.section-title + .quiet {
+  margin: -0.5rem 0 1.35rem;
+  max-width: 36em;
+}
+
 .projects {
   display: grid;
   gap: 1rem;
