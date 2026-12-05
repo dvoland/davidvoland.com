@@ -183,7 +183,9 @@ h3 {
 .lede,
 .prose p,
 .feature p,
-.card-copy {
+.card-copy,
+.card-story,
+.why-made p {
   overflow-wrap: break-word;
 }
 
@@ -235,7 +237,11 @@ h3 {
 
   .card .app-icon {
     grid-column: 1;
-    grid-row: 1 / span 4;
+    grid-row: 1 / span 5;
+  }
+
+  .card > *:not(.app-icon) {
+    grid-column: 2;
   }
 }
 
@@ -255,6 +261,41 @@ h3 {
 .card-copy {
   margin: 0 0 0.9rem;
   color: var(--ink);
+}
+
+.card-copy:has(+ .card-story) {
+  margin-bottom: 0.35rem;
+}
+
+.card-story {
+  margin: 0 0 0.9rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+.card-story:last-child {
+  margin-bottom: 0;
+}
+
+.why-made {
+  margin: 1.1rem 0 0;
+}
+
+.why-made h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.why-made p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+  font-style: italic;
 }
 
 .card-copy:last-child,
