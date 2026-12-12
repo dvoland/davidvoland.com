@@ -166,7 +166,7 @@ L.frmLevel0003 = function(F){ var G=G_(); var c=F.c;
   covers.forEach(function(cv,i){ on[cv+".mouseenter"]=function(){ c[cv].visible=false; c[shapes[i]].visible=true; }; });
   var tick=std(F,3,{stopShowTime:true, timeout:function(){ F.hide(shapes.concat(covers).concat(["picNextLevel"])); }, gameOver:function(){ F.hide(shapes.concat(covers).concat(["picNextLevel"])); }});
   return {toolHover:true, on:on,tick:tick, syncTools:function(on){
-    if (on && G.touchUI()) G.mountDragTool(F,"cursor",{lift:30, grab:120});
+    if (on && G.touchUI()) G.mountDragTool(F,"cursor",{lift:30, grab:48});
     else G.clearDragTool(F);
   }};
 };
@@ -213,7 +213,7 @@ L.frmLevel0005 = function(F){ var G=G_(); var c=F.c; F.vars.sc=0; F.vars.sd=3;
     "picNextLevel.click":nextLevel(F,5), "form.mouseenter":reCover, "lblInstructions.mouseenter":reCover };
   [1,2,3,4].forEach(function(i){ on["btnWrong"+i+".mouseenter"]=function(){ c["btnWrong"+i].visible=false; }; });
   return {toolHover:true, on:on,tick:tick, syncTools:function(on){
-    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:120});
+    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:72});
     else G.clearDragTool(F);
   }};
 };
@@ -239,7 +239,7 @@ L.frmLevel0007 = function(F){ var G=G_(); var c=F.c; var all=[]; for (var i=1;i<
     "picNextLevel.click":nextLevel(F,7) };
   all.forEach(function(n){ if (n!=="btn8") on[n+".click"]=function(){ if (n==="btn2"||n==="btn4"||n==="btn17") F.vars.redColor=false; wrong(); }; });
   return {toolHover:true, on:on,tick:tick, syncTools:function(show){
-    if (show && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:120});
+    if (show && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:72});
     else G.clearDragTool(F);
   }};
 };
@@ -355,7 +355,7 @@ L.frmLevel0012 = function(F){ var G=G_(); var c=F.c;
     "lbl8L.dblclick":function(){ c.lblQuick.text="Snazzy!"; c.picNextLevel.visible=true; c.lblTime.foreColor="#808080"; F.t.TimerShowTime.enabled=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerScore.enabled=false; c.lbl8L.visible=true; } };
   Object.keys(bands).forEach(function(b){ on[b+".mouseenter"]=function(){ F.show(L_(bands[b][0])); if (F.t.TimerTimeLeft.enabled) F.hide(L_(bands[b][1])); }; });
   return {toolHover:true, on:on,tick:tick, syncTools:function(on){
-    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:120});
+    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:72});
     else G.clearDragTool(F);
   }};
 };
