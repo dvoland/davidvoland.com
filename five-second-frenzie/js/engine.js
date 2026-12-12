@@ -49,14 +49,18 @@ function controlsShown(F){
   if (oskExplicit!==null) return !!oskExplicit;
   return !!OSK_DEFAULT_ON[F.name];
 }
+function isPlayLevel(F){ return !!(F && /^frmLevel\d{4}$/.test(F.name)); }
 function updateOskButton(){
   if (!oskBtn) return;
   var touch = !!COARSE;
   if (app) app.classList.toggle("touch-ui", touch);
-  /* The Show/Hide button is a touch control. Desktop browsers never show it. */
-  oskBtn.style.display = touch ? "" : "none";
-  oskBtn.setAttribute("aria-hidden", touch ? "false" : "true");
-  if (dock) dock.style.display = touch ? "" : "none";
+  /* Phones only, and only while a level is on screen. Desktop and the
+     title, instructions, scores, and finished screens stay clear of it. */
+  var show = touch && isPlayLevel(current);
+  oskBtn.style.display = show ? "" : "none";
+  oskBtn.setAttribute("aria-hidden", show ? "false" : "true");
+  if (dock) dock.style.display = show ? "" : "none";
+  if (!show) return;
   var on = controlsShown(current);
   oskBtn.textContent = on ? "Hide On-Screen Controls" : "Show On-Screen Controls";
   oskBtn.classList.toggle("on", on);
@@ -196,8 +200,26 @@ P.render = function(){
   if (t==="NumericUpDown" && document.activeElement!==e) e.value=this._value;
   if (t==="TextBox" && e.value!==this._text) e.value=this._text;
   if (t==="TextBox"){ e.style.textAlign = d.textAlign==="Center"?"center":"left"; }
+  if (t==="TextBox" || t==="NumericUpDown") boostInputFont(e, this);
   if (t==="ListBox"){ e.innerHTML=""; var lh=(d.itemHeight||13); for (var i=0;i<this.items.length;i++){ var r=el("div","li",e); r.textContent=this.items[i]; r.style.height=lh+"px"; r.style.lineHeight=lh+"px"; } }
 };
+/* iOS Safari zooms the page when a focused field's font is under 16px.
+   Keep the computed size at 16px and scale the field back to its design size. */
+function boostInputFont(e, ctl){
+  var d=ctl.def;
+  var designPx = ((d.font && d.font.size) || DEFAULT_FONT.size) * PT;
+  if (designPx >= 16){
+    e.style.transform = "";
+    e.style.transformOrigin = "";
+    return;
+  }
+  var k = designPx / 16;
+  e.style.fontSize = "16px";
+  e.style.transformOrigin = "0 0";
+  e.style.transform = "scale(" + k + ")";
+  e.style.width = (ctl._w / k) + "px";
+  e.style.height = (ctl._h / k) + "px";
+}
 P.setItems = function(arr){ this.items=arr.slice(); this.render(); };
 P.contains = function(px,py){ var x=this.absX(), y=this.absY(), w=this._w, h=this._h; if (this.def.autoSize && this.e){ w=this.e.offsetWidth; h=this.e.offsetHeight; } return px>=x && py>=y && px<x+w && py<y+h; };
 P.focus = function(){ var e=this.e; if (e && e.focus) setTimeout(function(){ try{ e.focus(); }catch(_){} },0); };
@@ -364,50 +386,100 @@ function bindPointer(F){
     var pt=toClient(F,e); var t=F.hit(pt.x,pt.y)||"form";
     if (t!==d.target) return; // WinForms Click = down+up on same control
     if (t==="form"){ F.fire("form.click"); return; }
-    if (!t._enabled) return;
-    var now=Date.now();
-    if (F.lastClick && F.lastClick.t===t && now-F.lastClick.time<500){ F.lastClick=null; if (F.L.on && F.L.on[t.name+".dblclick"]){ F.fire(t.name+".dblclick"); return; } }
-    else F.lastClick={t:t,time:now};
-    F.fire(t.name+".click");
+    activateControl(F, t);
   });
   cl.addEventListener("contextmenu",function(e){ e.preventDefault(); if (modalCount) return; if (F.lp) return; var pt=toClient(F,e); openContext(F,F.hit(pt.x,pt.y),e.clientX,e.clientY); });
 }
+function activateControl(F, t){
+  if (!t || t==="form" || !t._enabled) return;
+  var now=Date.now();
+  if (F.lastClick && F.lastClick.t===t && now-F.lastClick.time<500){
+    F.lastClick=null;
+    if (F.L.on && F.L.on[t.name+".dblclick"]){ F.fire(t.name+".dblclick"); return; }
+  } else F.lastClick={t:t, time:now};
+  F.fire(t.name+".click");
+}
+function actionableAt(F, x, y){
+  var t=F.hit(x, y);
+  if (!t || t==="form" || !t._enabled || !t.isShown()) return null;
+  var on=F.L && F.L.on;
+  if (!on || (!on[t.name+".click"] && !on[t.name+".dblclick"])) return null;
+  return t;
+}
+function placeCtx(cx, cy){
+  var margin=8, vp=viewportBox();
+  ctxMenu.style.maxWidth="calc(100vw - 16px)";
+  ctxMenu.style.display="block";
+  ctxMenu.style.left=(vp.left+margin)+"px";
+  ctxMenu.style.top=(vp.top+margin)+"px";
+  var mw=ctxMenu.offsetWidth, mh=ctxMenu.offsetHeight;
+  var minL=vp.left+margin, minT=vp.top+margin;
+  var maxL=Math.max(minL, vp.left+vp.w-mw-margin);
+  var maxT=Math.max(minT, vp.top+vp.h-mh-margin);
+  ctxMenu.style.left=Math.min(Math.max(cx, minL), maxL)+"px";
+  ctxMenu.style.top=Math.min(Math.max(cy, minT), maxT)+"px";
+}
+function swallowNextClick(){
+  function onClick(ev){
+    ev.preventDefault();
+    ev.stopPropagation();
+    document.removeEventListener("click", onClick, true);
+  }
+  document.addEventListener("click", onClick, true);
+  setTimeout(function(){ document.removeEventListener("click", onClick, true); }, 800);
+}
 function openContext(F, target, cx, cy){
-  if (!target || !target.def.contextMenu) return; var strip=F.def.controls[target.def.contextMenu]; if (!strip||!strip.items) return;
-  ctxMenu.innerHTML=""; strip.items.forEach(function(itemName){ var it=F.def.controls[itemName]||{}; var b=el("div","ctx-item",ctxMenu); b.textContent=it.text||itemName;
-    b.addEventListener("click",function(ev){ ev.stopPropagation(); hideCtx(); F.fire(itemName+".click"); }); });
-  ctxMenu.style.display="block"; var mw=ctxMenu.offsetWidth, mh=ctxMenu.offsetHeight;
-  ctxMenu.style.left=Math.max(4,Math.min(cx, innerWidth-mw-4))+"px"; ctxMenu.style.top=Math.max(4,Math.min(cy, innerHeight-mh-4))+"px";
+  if (!target || target==="form" || !target.def || !target.def.contextMenu) return;
+  var strip=F.def.controls[target.def.contextMenu]; if (!strip||!strip.items) return;
+  ctxMenu.innerHTML="";
+  strip.items.forEach(function(itemName){
+    var it=F.def.controls[itemName]||{};
+    var b=el("div","ctx-item",ctxMenu);
+    b.textContent=it.text||itemName;
+    b.addEventListener("pointerup", function(ev){
+      if (ev.button>0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (b._picked) return;
+      b._picked=true;
+      swallowNextClick();
+      hideCtx();
+      F.fire(itemName+".click");
+    });
+    b.addEventListener("click", function(ev){ ev.preventDefault(); ev.stopPropagation(); });
+  });
+  placeCtx(cx, cy);
 }
 function hideCtx(){ ctxMenu.style.display="none"; }
 
 /* Draggable mouse cursor / wand. Hover on toolHover levels comes only from
-   this hotspot (or a real mouse). The invisible grab pad is larger than the
-   glyph so a finger can hold it; collision and reveals use the tip alone.
-   tipOnly keeps the tip glued to the drag delta, so grabbing the pad never
-   teleports the tip onto a wall. Otherwise the tip floats `lift` px above
-   the finger so it stays visible. */
-var CURSOR_SVG = '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 1.5 L3 24 L9.2 17.6 L14.2 27.2 L18.2 25.2 L13.2 15.6 L22.5 15.2 Z" fill="#ffffff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-var WAND_SVG = '<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M12 10 L46 46" stroke="#5c3317" stroke-width="6" stroke-linecap="round"/><path d="M12 10 L46 46" stroke="#e6c08a" stroke-width="2" stroke-linecap="round"/><path d="M8 0.5 L9.6 5.2 L14.6 5.6 L10.7 8.8 L11.8 13.8 L8 11 L4.2 13.8 L5.3 8.8 L1.4 5.6 L6.4 5.2 Z" fill="#ffe566" stroke="#b8860b" stroke-width="0.8" stroke-linejoin="round"/></svg>';
+   this hotspot (or a real mouse). A quick tap (almost no movement) clicks the
+   target under the fingertip, or under the arrow/wand tip when the finger is
+   on the glyph. A drag still moves the tool. tipOnly glues the tip to the
+   drag delta so grabbing the maze pad never teleports it onto a wall. */
+var CURSOR_SVG = '<svg class="ptr-graphic" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 1.5 L3 24 L9.2 17.6 L14.2 27.2 L18.2 25.2 L13.2 15.6 L22.5 15.2 Z" fill="#ffffff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+var WAND_SVG = '<svg class="ptr-graphic" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M12 10 L46 46" stroke="#5c3317" stroke-width="6" stroke-linecap="round"/><path d="M12 10 L46 46" stroke="#e6c08a" stroke-width="2" stroke-linecap="round"/><path d="M8 0.5 L9.6 5.2 L14.6 5.6 L10.7 8.8 L11.8 13.8 L8 11 L4.2 13.8 L5.3 8.8 L1.4 5.6 L6.4 5.2 Z" fill="#ffe566" stroke="#b8860b" stroke-width="0.8" stroke-linejoin="round"/></svg>';
+var TAP_SLOP = 10;
 G.touchUI = function(){ return COARSE; };
 G.mountDragTool = function(F, kind, opts){
   G.clearDragTool(F);
   if (!F || !F.clientEl || F.closed || !COARSE) return null;
   opts = opts || {};
+  var wand = kind==="wand";
   var tool = document.createElement("div");
-  tool.className = "ptr-tool ptr-"+(kind==="wand"?"wand":"cursor");
-  tool.innerHTML = kind==="wand" ? WAND_SVG : CURSOR_SVG;
+  tool.className = "ptr-tool ptr-"+(wand?"wand":"cursor")+(opts.tipOnly?" ptr-maze":"");
+  tool.innerHTML = wand ? WAND_SVG : CURSOR_SVG;
   tool.setAttribute("role","img");
-  tool.setAttribute("aria-label", kind==="wand" ? "Magic wand" : "Mouse cursor");
-  var hot = kind==="wand" ? {x:8, y:2} : {x:3, y:2};
-  var lift = opts.lift!=null ? opts.lift : (kind==="wand" ? 36 : 28);
-  var grabSize = opts.grab!=null ? opts.grab : (kind==="wand" ? 120 : 96);
+  tool.setAttribute("aria-label", wand ? "Magic wand" : "Mouse cursor");
+  var hot = wand ? {x:8, y:2} : {x:3, y:2};
+  var lift = opts.lift!=null ? opts.lift : (wand ? 36 : 28);
+  tool._lift = lift;
+  var grabSize = opts.grab!=null ? opts.grab : (opts.tipOnly ? 168 : (wand ? 72 : 64));
   var pad = document.createElement("div");
   pad.className = "ptr-grab";
   pad.style.width = grabSize+"px";
   pad.style.height = grabSize+"px";
-  /* Center the pad on the glyph body, which hangs down-right of the hotspot. */
-  var body = kind==="wand" ? {x:22, y:24} : {x:12, y:14};
+  var body = wand ? {x:28, y:28} : {x:12, y:14};
   pad.style.left = (body.x - grabSize/2)+"px";
   pad.style.top = (body.y - grabSize/2)+"px";
   tool.appendChild(pad);
@@ -422,37 +494,66 @@ G.mountDragTool = function(F, kind, opts){
     tool.dataset.tipX = String(Math.round(tx));
     tool.dataset.tipY = String(Math.round(ty));
   }
+  function toolLocal(e){
+    var r=tool.getBoundingClientRect();
+    var lw=tool.offsetWidth||1, lh=tool.offsetHeight||1;
+    var scx=r.width/lw || 1, scy=r.height/lh || 1;
+    return {x:(e.clientX-r.left)/scx, y:(e.clientY-r.top)/scy};
+  }
+  function onGlyph(local){
+    if (wand){
+      var ax=8, ay=6, bx=46, by=46, dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy || 1;
+      var t=Math.max(0, Math.min(1, ((local.x-ax)*dx+(local.y-ay)*dy)/len2));
+      var px=ax+t*dx, py=ay+t*dy, ex=local.x-px, ey=local.y-py;
+      return ex*ex+ey*ey < 15*15;
+    }
+    return local.x>=-4 && local.y>=-4 && local.x<=30 && local.y<=34;
+  }
+  function pickTapTarget(touchPt, local){
+    var tip=tool._tip || touchPt;
+    var atTip=actionableAt(F, tip.x, tip.y);
+    var atTouch=actionableAt(F, touchPt.x, touchPt.y);
+    return onGlyph(local) ? (atTip || atTouch) : (atTouch || atTip);
+  }
   place(opts.x!=null ? opts.x : Math.round(F.w/2), opts.y!=null ? opts.y : Math.round(F.h-78));
   F.clientEl.appendChild(tool);
   F._dragTool = tool;
   if (opts.prime && F.sweep) F.sweep(tool._tip, false);
-  var dragId = null, offX = 0, offY = 0;
+  var dragId=null, moved=false, sx=0, sy=0, offX=0, offY=0;
   function moveTo(e){
-    var pt = toClient(F, e);
-    if (opts.tipOnly) place(pt.x + offX, pt.y + offY);
-    else place(pt.x, pt.y - lift);
+    var pt=toClient(F, e);
+    if (opts.tipOnly) place(pt.x+offX, pt.y+offY);
+    else place(pt.x, pt.y-lift);
     if (F.sweep && !F.closed) F.sweep(tool._tip, true);
   }
   tool.addEventListener("pointerdown", function(e){
+    if (e.button>0) return;
     e.stopPropagation(); e.preventDefault();
-    dragId = e.pointerId; tool.classList.add("dragging");
-    try{ tool.setPointerCapture(e.pointerId); }catch(_){}
+    dragId=e.pointerId; moved=false; sx=e.clientX; sy=e.clientY;
+    tool.classList.add("dragging");
+    var cap=e.target && e.target.setPointerCapture ? e.target : tool;
+    try{ cap.setPointerCapture(e.pointerId); }catch(_){}
     if (opts.tipOnly){
-      var pt = toClient(F, e);
-      offX = tool._tip.x - pt.x;
-      offY = tool._tip.y - pt.y;
-      /* Leave the tip where it is. A grab on the pad must not sweep the finger point. */
-    } else moveTo(e);
+      var pt=toClient(F, e);
+      offX=tool._tip.x-pt.x;
+      offY=tool._tip.y-pt.y;
+    }
   });
   tool.addEventListener("pointermove", function(e){
     if (dragId===null || e.pointerId!==dragId) return;
     e.stopPropagation(); e.preventDefault();
+    if (!moved && Math.hypot(e.clientX-sx, e.clientY-sy) < TAP_SLOP) return;
+    moved=true;
     moveTo(e);
   });
   function end(e){
     if (dragId===null || (e && e.pointerId!==dragId)) return;
-    dragId=null; tool.classList.remove("dragging");
+    var wasMove=moved;
+    dragId=null; moved=false; tool.classList.remove("dragging");
     if (e){ e.stopPropagation(); e.preventDefault(); }
+    if (wasMove || !e || e.type==="pointercancel" || F.closed || modalCount) return;
+    var target=pickTapTarget(toClient(F, e), toolLocal(e));
+    if (target) activateControl(F, target);
   }
   tool.addEventListener("pointerup", end);
   tool.addEventListener("pointercancel", end);
@@ -708,6 +809,8 @@ function exitApp(){
   el("div","closed-sub",d).textContent="(The original program exits here. Your top scores are saved in this browser.)";
   var b=el("button","mb-btn",d); b.textContent="Start the game again"; b.onclick=function(){ G.resetGame(); G.levelSelectVisible=false; go("frmTitlePage"); };
   G.scale=1; stageWrap.style.transform=""; stageWrap.style.width=""; stageWrap.style.height="";
+  updateOskButton();
+  if (rcToggle) rcToggle.style.display="none";
 }
 G.go=go; G.showDialog=showDialog; G.closeDialog=closeDialog; G.exitApp=exitApp;
 
@@ -722,7 +825,7 @@ function fit(){
   var gap=parseFloat(cs.rowGap||cs.gap)||0;
   var kbVisible=keybar.style.display!=="none";
   var kb=kbVisible ? keybar.offsetHeight : 0;
-  var dockH=dock ? dock.offsetHeight : 0;
+  var dockH=(dock && dock.style.display!=="none") ? dock.offsetHeight : 0;
   var gaps=gap+(kbVisible?gap:0);
   var availW=Math.max(80, app.clientWidth-padX);
   var availH=Math.max(80, app.clientHeight-padY-kb-dockH-gaps-4);

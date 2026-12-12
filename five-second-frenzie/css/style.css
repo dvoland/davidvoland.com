@@ -1,10 +1,10 @@
 /* Five Second FrenziE - web port styles */
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;height:100svh;background:#1d5e8c url() ;font-family:'Segoe UI',Tahoma,Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;height:100svh;background:#1d5e8c url() ;font-family:'Segoe UI',Tahoma,Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:linear-gradient(#2a77b5,#174a73)}
 /* 100svh/100dvh stay above Safari's collapsing toolbar. JS then pins #app to
    visualViewport so the dock cannot slide under the address bar or the keyboard. */
-#app{position:fixed;left:0;top:0;right:0;height:100vh;height:100svh;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:max(8px, env(safe-area-inset-top, 0px)) 8px 16px;gap:8px}
+#app{position:fixed;left:0;top:0;right:0;height:100vh;height:100svh;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:max(8px, env(safe-area-inset-top, 0px)) 8px 16px;gap:8px;touch-action:manipulation}
 #app.touch-ui{padding-bottom:calc(40px + env(safe-area-inset-bottom, 0px))}
 .stage-wrap{position:relative;flex:none}
 .win{position:absolute;left:0;top:0;background:#d4d0c8;border:4px solid #c9c5bd;border-top-color:#f4f2ee;border-left-color:#f4f2ee;box-shadow:0 6px 24px rgba(0,0,0,.45);border-radius:6px 6px 0 0}
@@ -26,9 +26,9 @@ body{background:linear-gradient(#2a77b5,#174a73)}
 .gb-inner{position:absolute;inset:0}
 .t-ListBox{border:1px solid #828790;overflow:hidden}
 .t-ListBox .li{white-space:pre;padding:0 2px;overflow:hidden}
-.textbox{border:1px solid #7a7a7a;outline:none;resize:none;padding:2px;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+.textbox{border:1px solid #7a7a7a;outline:none;resize:none;padding:2px;-webkit-user-select:text;user-select:text;touch-action:manipulation;font-size:16px}
 .textbox.hs-name{font-size:16px !important;scroll-margin:30vh}
-.numeric{border:1px solid #7a7a7a;font:11px Tahoma,Arial,sans-serif;padding:1px}
+.numeric{border:1px solid #7a7a7a;font:16px Tahoma,Arial,sans-serif;padding:1px;touch-action:manipulation}
 .t-MenuStrip{display:flex;align-items:center;overflow:visible;z-index:50 !important}
 .menu-item{padding:2px 8px;font:12px 'Segoe UI',Tahoma,sans-serif;cursor:pointer}
 .menu-item:hover{background:#cce8ff}
@@ -53,8 +53,8 @@ body{background:linear-gradient(#2a77b5,#174a73)}
 .mb-buttons{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;background:#f0f0f0}
 .mb-btn{min-width:80px;padding:6px 14px;font:13px 'Segoe UI',Tahoma,sans-serif;border:1px solid #adadad;background:#e1e1e1;border-radius:2px;cursor:pointer}
 .mb-btn:hover,.mb-btn:focus{border-color:#0078d7;background:#e5f1fb;outline:none}
-.ctx-menu{position:fixed;z-index:200;background:#f2f2f2;border:1px solid #979797;box-shadow:2px 2px 5px rgba(0,0,0,.35);padding:2px}
-.ctx-item{padding:7px 26px;font:13px 'Segoe UI',Tahoma,sans-serif;cursor:pointer;white-space:nowrap}
+.ctx-menu{position:fixed;z-index:200;background:#f2f2f2;border:1px solid #979797;box-shadow:2px 2px 5px rgba(0,0,0,.35);padding:2px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box}
+.ctx-item{padding:4px 10px;font:12px/1.3 'Segoe UI',Tahoma,sans-serif;cursor:pointer;white-space:normal;max-width:calc(100vw - 20px);box-sizing:border-box;touch-action:manipulation}
 .ctx-item:hover{background:#cce8ff}
 /* on-screen controls */
 .keybar{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
@@ -68,15 +68,18 @@ body{background:linear-gradient(#2a77b5,#174a73)}
 .k-up{grid-column:2;grid-row:1}.k-left{grid-column:1;grid-row:2}.k-down{grid-column:2;grid-row:2}.k-right{grid-column:3;grid-row:2}
 /* Dock sits in normal flow at the bottom of the visible app, with #app's
    padding keeping both controls clear of Safari's toolbar and the home indicator. */
-.dock{margin-top:0;width:100%;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative;z-index:50;padding:2px 2px 0}
+.dock{margin-top:0;width:100%;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;z-index:50;padding:2px 2px 0}
 .tools{position:relative;right:auto;bottom:auto;align-self:flex-end;display:flex;gap:6px;z-index:60}
-.tool-btn{font:13px/1.2 'Segoe UI',Tahoma,sans-serif;background:rgba(255,255,255,.94);border:1px solid #567;border-radius:12px;padding:8px 12px;min-height:40px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.tool-btn.on{background:#ffd54a}
-.osk-toggle{position:relative;left:auto;bottom:auto;transform:none;flex:none;z-index:50;min-height:48px;max-width:calc(100% - 4px);padding:12px 18px;font:bold 16px/1.2 'Segoe UI',Tahoma,sans-serif;color:#0b2540;background:#fff;border:3px solid #08315c;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.4);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tool-btn{font:11px/1.15 'Segoe UI',Tahoma,sans-serif;color:#3d5c73;background:rgba(255,255,255,.92);border:1px solid rgba(8,49,92,.28);border-radius:999px;padding:2px 8px;min-height:0;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none;-webkit-user-select:none;user-select:none;box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.tool-btn.on{background:#ffd54a;color:#1a1400}
+.osk-toggle{position:relative;left:auto;bottom:auto;transform:none;flex:none;z-index:50;min-height:44px;max-width:calc(100% - 4px);padding:8px 16px;font:bold 15px/1.2 'Segoe UI',Tahoma,sans-serif;color:#0b2540;background:#fff;border:2px solid #08315c;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-appearance:none;appearance:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .osk-toggle.on{background:#ffd54a;border-color:#8a6400;color:#1a1400}
-.ptr-tool{position:absolute;z-index:90;width:44px;height:44px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab;overflow:visible}
-.ptr-grab{position:absolute;background:transparent;touch-action:none}
+button,.t-Button,.menu-item,.menu-dd-item,.mb-btn,.tclose{touch-action:manipulation}
+button,.mb-btn,.tclose{-webkit-appearance:none;appearance:none}
+.ptr-tool{position:absolute;z-index:90;width:44px;height:44px;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:visible}
+.ptr-tool.ptr-wand{width:52px;height:52px}
+.ptr-grab{position:absolute;background:transparent;touch-action:none;pointer-events:auto;cursor:grab}
 .ptr-tool svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
-.ptr-tool.dragging{cursor:grabbing}
+.ptr-tool.dragging .ptr-grab{cursor:grabbing}
 .closed{color:#fff;text-align:center;padding:60px 20px;font:16px 'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;gap:14px;align-items:center;width:min(520px,94vw)}
 .closed-title{font-size:22px;font-weight:bold}
