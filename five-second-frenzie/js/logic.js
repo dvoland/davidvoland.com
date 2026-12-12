@@ -24,7 +24,7 @@ function nextLevel(F,n){ return function(){ F.store(n); F.next(NEXT(n)); }; }
 /* ============ Title page ============ */
 L.frmTitlePage = function(F){ var G=G_();
   function play(){ var lv = F.c.numLevelSelect.visible ? F.c.numLevelSelect.value : 1; G.go("frmLevel"+String(lv).padStart(4,"0")); }
-  return { on:{
+  return { touchPad:{names:["lblChooseLevel"], pad:22}, on:{
     "form.load":function(){ if (G.levelSelectVisible){ F.c.numLevelSelect.visible=true; F.c.lblShowLevelSelect.visible=true; }
       F.c.numLevelSelect.e.title="Skips to a level of your choice.\n\nNote:\nAll levels not completed will result\nin a 30 second time penalty.  This will\nincrease your total time and worsen \nyour final score."; },
     "btnPlay.mouseenter":function(){ F.c.btnHappyFace.visible=true; F.c.btnPlay.visible=false; },
@@ -165,7 +165,10 @@ L.frmLevel0003 = function(F){ var G=G_(); var c=F.c;
     "form.mouseenter":function(){ if (F.t.TimerTimeLeft.enabled){ F.show(covers); F.hide(shapes); } } };
   covers.forEach(function(cv,i){ on[cv+".mouseenter"]=function(){ c[cv].visible=false; c[shapes[i]].visible=true; }; });
   var tick=std(F,3,{stopShowTime:true, timeout:function(){ F.hide(shapes.concat(covers).concat(["picNextLevel"])); }, gameOver:function(){ F.hide(shapes.concat(covers).concat(["picNextLevel"])); }});
-  return {on:on,tick:tick};
+  return {on:on,tick:tick, syncTools:function(on){
+    if (on && G.touchUI()) G.mountDragTool(F,"cursor",{lift:30});
+    else G.clearDragTool(F);
+  }};
 };
 /* ============ Level 4: mouse maze ============ */
 L.frmLevel0004 = function(F){ var G=G_(); var c=F.c;
@@ -175,7 +178,8 @@ L.frmLevel0004 = function(F){ var G=G_(); var c=F.c;
   return { on:{
     "form.load":load(F),
     "form.mouseenter":function(){ if (F.t.TimerTimeLeft.enabled){ c.lblGo.text="Fail. You touched the blue!!"; F.backColor="#FF0000"; c.picNextLevel.visible=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerScore.enabled=false; F.strike(); } },
-    "btnStart.click":function(){ c.lblTime.visible=true; c.lblBlankBlack.visible=false; c.btnStart.backColor="#FF0000"; c.btnStart.text="Don't touch Blue!"; F.t.TimerTimeLeft.enabled=true; F.t.TimerScore.enabled=true; },
+    "btnStart.click":function(){ c.lblTime.visible=true; c.lblBlankBlack.visible=false; c.btnStart.backColor="#FF0000"; c.btnStart.text="Don't touch Blue!"; F.t.TimerTimeLeft.enabled=true; F.t.TimerScore.enabled=true;
+      if (G.touchUI()) G.mountDragTool(F,"cursor",{x:68, y:48, lift:14}); },
     "picNextLevel.click":nextLevel(F,4),
     "Label6.mouseenter":function(){ c.lblGo.text="Nice!"; F.backColor="#32CD32"; c.lblTime.foreColor="#808080"; F.t.TimerTimeLeft.enabled=false; F.t.TimerShowTime.enabled=false; F.t.TimerScore.enabled=false; c.picNextLevel.visible=true; }
   }, tick:tick };
@@ -199,7 +203,10 @@ L.frmLevel0005 = function(F){ var G=G_(); var c=F.c; F.vars.sc=0; F.vars.sd=3;
     "btnOption1.click":wrongOpt, "btnOption3.click":wrongOpt, "btnOption4.click":wrongOpt,
     "picNextLevel.click":nextLevel(F,5), "form.mouseenter":reCover, "lblInstructions.mouseenter":reCover };
   [1,2,3,4].forEach(function(i){ on["btnWrong"+i+".mouseenter"]=function(){ c["btnWrong"+i].visible=false; }; });
-  return {on:on,tick:tick};
+  return {on:on,tick:tick, syncTools:function(on){
+    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36});
+    else G.clearDragTool(F);
+  }};
 };
 /* ============ Level 6: Abra (the dud level) ============ */
 L.frmLevel0006 = function(F){ var G=G_(); var c=F.c; F.vars.abra=9;
@@ -233,7 +240,7 @@ L.frmLevel0008 = function(F){ var G=G_(); var c=F.c; F.vars.until=2;
     "lblClick9.click":function(){ c.picNextLevel.visible=true; c.btnOK.text="Aww yeah!"; c.lblTime.foreColor="#808080"; ["TimerUntilClockStarts","TimerTimeLeft","TimerShowTime","TimerScore"].forEach(function(t){F.t[t].enabled=false;}); c.btnOK.enabled=false; },
     "btnOK.click":function(){ F.red(); c.lblQuick.text="That's not the thing that goes to Level 9!!"; c.btnOK.text="Well Snap!"; c.picNextLevel.visible=false; c.lblClick9.visible=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerUntilClockStarts.enabled=false; F.t.TimerScore.enabled=false; F.strike(); },
     "picNextLevel.click":nextLevel(F,8)
-  }, tick:tick };
+  }, tick:tick, touchPad:{names:["lblClick9"], pad:20} };
 };
 /* ============ Level 9: the dud bomb (right-click "Change to Yes") ============ */
 L.frmLevel0009 = function(F){ var G=G_(); var c=F.c; F.vars.n2=9; F.vars.fuze=1;
@@ -272,14 +279,43 @@ L.frmLevel0011 = function(F){ var G=G_(); var c=F.c; F.vars.typeLetters=true; F.
   var JOKE="Once upon a time, there were two penguins cleaning themselves in the Arctic.  Unfortunately, in the midst of soaping up, one penguin dropped his bar of soap.  Bummer.  So, to be polite, he said, 'Fellow penguin, could you please pick up my bar of soap for me?  It seems to have slipped right out of my hands.'  The other penguin, trying to be funny, started things off with long, devilish smile.  After a long pause, he said, 'What do I look like??! A chair??'  HAHAHAHAHAHAHAHAHAHA";
   function bad(msg){ F.red(); c.lblQuick.text=msg; F.t.TimerScore.enabled=false; F.strike(); }
   var seq=[["H",0,1,"lblLetterH"],["I",1,2,"lblLetterI"],["S",3,3,"lblLetterS"],["Space",6,4,"lblSpace"],["J",10,5,"lblLetterJ"],["O",15,6,"lblLetterO"],["K",21,7,"lblLetterK"],["E",28,8,"lblLetterE"]];
-  return { keys:"letters", on:{ "form.load":load(F), "picNextLevel.click":nextLevel(F,11),
+  function beginTrapField(){
+    var te=c.txtType.e;
+    if (!F.vars.trapped){
+      F.vars.trapped=true; F.vars.suppressKeys=true;
+      c.lblJoke.visible=false; c.btnFinished.visible=true;
+      c.txtType.visible=true; c.txtType.text="O";
+      te.setAttribute("autocomplete","off"); te.setAttribute("autocapitalize","none");
+      te.setAttribute("autocorrect","off"); te.setAttribute("enterkeyhint","done"); te.setAttribute("inputmode","text");
+      if (!te._trapBound){
+        te._trapBound=true;
+        te.addEventListener("input", function(){ c.txtType._text=te.value; });
+        te.addEventListener("keydown", function(ev){ if (ev.key==="Unidentified" || ev.key==="Process") ev.stopPropagation(); });
+      }
+      var kb=document.querySelector(".keybar"); if (kb) kb.style.display="none";
+      // Rebuild after the tap's click so iOS still has the button gesture to open the keyboard.
+      setTimeout(function(){ if (!F.closed && G.refreshKeys) G.refreshKeys(); }, 0);
+    }
+    return te;
+  }
+  return { keys:"letters",
+    prepareKey:function(k){
+      if (k==="O" && F.vars.started && (F.vars.typeLetters || F.vars.trapped)) return {focus:beginTrapField()};
+    },
+    on:{ "form.load":load(F), "picNextLevel.click":nextLevel(F,11),
     "form.keydown":async function(k){
       if (!F.vars.started){ if (k==="Space"||k==="Enter") F.fire("btnOK.click"); return; } // btnOK has keyboard focus until clicked
+      if (k==="O" && F.vars.typeLetters && !F.vars.trapMessaged){
+        var te=beginTrapField(); F.vars.trapMessaged=true;
+        try{ te.focus(); if (te.setSelectionRange){ var n=te.value.length; te.setSelectionRange(n,n); } }catch(_){}
+        await G.msgbox("Good start! Now just click the 'Finished Typing!'\r\nbutton when you think you're done.","5 Second Frenzie!!","OK","info",{keepFocus:true, refocus:te});
+        try{ te.focus(); if (te.setSelectionRange){ var n2=te.value.length; te.setSelectionRange(n2,n2); } }catch(_){}
+        return;
+      }
+      if (F.vars.trapped) return;
       if (c.txtType.visible && document.activeElement===c.txtType.e) return;
       if (F.vars.typeLetters){
-        if (k==="O"){ c.txtType.visible=true; c.txtType.text="O"; c.lblJoke.visible=false;
-          await G.msgbox("Good start! Now just click the 'Finished Typing!'\r\nbutton when you think you're done.","5 Second Frenzie!!","OK","info"); c.txtType.focus(); var te=c.txtType.e; setTimeout(function(){ try{ te.setSelectionRange(te.value.length,te.value.length);}catch(_){} },10); c.btnFinished.visible=true; }
-        else if (k==="T"){ F.vars.typeLetters=false; c.lblBlankBlack.visible=true; c.lblLetterT.visible=true; c.lblQuick.text="Thataway! Keep going!"; }
+        if (k==="T"){ F.vars.typeLetters=false; c.lblBlankBlack.visible=true; c.lblLetterT.visible=true; c.lblQuick.text="Thataway! Keep going!"; }
         else if (k==="Shift"){ }
         else { c.lblJoke.text=""; bad("Ouch. That's not the letter you wanna start typing with"); }
       } else {
@@ -306,7 +342,10 @@ L.frmLevel0012 = function(F){ var G=G_(); var c=F.c;
     "lblClick.mouseenter":function(){ c.lblClick.visible=false; c.lbl8L.visible=true; },
     "lbl8L.dblclick":function(){ c.lblQuick.text="Snazzy!"; c.picNextLevel.visible=true; c.lblTime.foreColor="#808080"; F.t.TimerShowTime.enabled=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerScore.enabled=false; c.lbl8L.visible=true; } };
   Object.keys(bands).forEach(function(b){ on[b+".mouseenter"]=function(){ F.show(L_(bands[b][0])); if (F.t.TimerTimeLeft.enabled) F.hide(L_(bands[b][1])); }; });
-  return {on:on,tick:tick};
+  return {on:on,tick:tick, syncTools:function(on){
+    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36});
+    else G.clearDragTool(F);
+  }};
 };
 /* ============ Level 13: just drive away ============ */
 L.frmLevel0013 = function(F){ var G=G_(); var c=F.c; F.vars.x=12; F.vars.mv=true;
@@ -394,11 +433,20 @@ L.frmLevel0017 = function(F){ var G=G_(); var c=F.c; var v=F.vars; v.begin=5; v.
 L.frmLevel0018 = function(F){ var G=G_(); var c=F.c; var v=F.vars; v.quick=true; v.rx=0; v.ry=0;
   var tick=std(F,18,{timeout:function(){ F.t.TimerTeleport.enabled=false; c.lblBlankBlack.visible=false; c.picAbra2.visible=false; }, gameOver:function(){ c.lblBlankBlack.visible=false; c.picAbra2.visible=false; }});
   function tp(){ v.rx=Math.floor(420*Math.random()+2); v.ry=Math.floor(242*Math.random()+49); c.picAbra2.loc(v.rx,v.ry); }
+  function startFrenzy(){ v.quick=false; tp(); F.t.TimerTeleport.enabled=true; c.lblBlankBlack.visible=false; c.lblQuick.text="AH! It's teleporting like crazy! You gotta go quick!!"; }
+  function catchAbra(){ c.lblQuick.text="Congrats! You caught Abra!!"; c.lblTime.foreColor="#808080"; c.picPokeBall.visible=true; c.picOpenPokeBallSpace.visible=false; c.picNextLevel.visible=true; c.picAbra2.visible=false; c.lblBlankBlack.visible=false;
+    ["TimerTeleport","TimerTimeLeft","TimerShowTime","TimerScore"].forEach(function(t){F.t[t].enabled=false;}); if (!v.quick) c.picPokeBall.loc(v.rx+18,v.ry+14); else c.picPokeBall.loc(32,253); }
   tick.TimerTeleport=tp;
-  return { on:{ "form.load":load(F), "picNextLevel.click":nextLevel(F,18),
-    "lblBlankBlack.mouseenter":function(){ v.quick=false; tp(); F.t.TimerTeleport.enabled=true; c.lblBlankBlack.visible=false; c.lblQuick.text="AH! It's teleporting like crazy! You gotta go quick!!"; },
-    "picAbra2.click":function(){ c.lblQuick.text="Congrats! You caught Abra!!"; c.lblTime.foreColor="#808080"; c.picPokeBall.visible=true; c.picOpenPokeBallSpace.visible=false; c.picNextLevel.visible=true; c.picAbra2.visible=false; c.lblBlankBlack.visible=false;
-      ["TimerTeleport","TimerTimeLeft","TimerShowTime","TimerScore"].forEach(function(t){F.t[t].enabled=false;}); if (!v.quick) c.picPokeBall.loc(v.rx+18,v.ry+14); else c.picPokeBall.loc(32,253); }
+  return { rightClick:true, on:{ "form.load":function(){ load(F)();
+      if (!F.def.controls.CatchAbraMenu){ F.def.controls.CatchAbraMenu={items:["CatchAbraItem"], type:"ContextMenuStrip"}; F.def.controls.CatchAbraItem={text:"Catch Abra", type:"ToolStripMenuItem"}; }
+      c.picAbra2.def.contextMenu="CatchAbraMenu"; },
+    "picNextLevel.click":nextLevel(F,18),
+    "lblBlankBlack.mouseenter":startFrenzy,
+    "picAbra2.click":function(){
+      // A finger landing on Abra never crosses the black margin, so the first tap has to start the frenzy instead of catching him.
+      if (G.touchUI() && c.lblBlankBlack.visible){ startFrenzy(); return; }
+      catchAbra(); },
+    "CatchAbraItem.click":function(){ catchAbra(); }
   }, tick:tick };
 };
 /* ============ Level 19: cover the reds ============ */
@@ -437,6 +485,10 @@ L.frmLevel0020 = function(F){ var G=G_(); var c=F.c; var v=F.vars; v.count=30; v
     "picSunMiddleRay.click":function(){ if (v.order===16){ v.order+=1; c.btnFinished.visible=true; c.picNextLevel.visible=true; c.lblFinished.visible=true; F.t.TimerTimeLeft.enabled=false; c.lblTime.foreColor="#808080"; F.t.TimerScore.enabled=false; F.setEnabled(pics,false); c.picDMissingNose.visible=false; } },
     "btnFinished.click":function(){ c.btnFinished.text="Bad! It says 'Don't.'"; strike(); } };
   steps.forEach(function(s,i){ on[s[0]+".click"]=function(){ if (v.order===i+1){ v.order+=1; c.lblQuick.text=s[1]; } else strike(); }; });
-  return {rightClick:true, on:on, tick:tick};
+  return {rightClick:true, on:on, tick:tick, touchPad:{names:pics, pad:20, active:function(){
+    if (v.order>=1 && v.order<=15) return steps[v.order-1][0];
+    if (v.order===16) return "picSunMiddleRay";
+    return null;
+  }}};
 };
 })();

@@ -40,7 +40,25 @@ G.parseScores = function(text){
 G.scoresToText = function(list){ return list.map(function(s){ return s.name + "  " + s.scoreText; }).join("  "); };
 
 /* ---------------- DOM shell ---------------- */
-var app, stageWrap, win, titleText, client, keybar, modalLayer, ctxMenu, rcToggle;
+var app, stageWrap, win, titleText, client, keybar, modalLayer, ctxMenu, rcToggle, oskBtn;
+var oskExplicit = null; // null = per-level default; true/false once the player toggles
+/* Levels whose on-screen keys stay hidden until the player asks for them. */
+var OSK_HIDDEN = {frmLevel0001:1, frmLevel0015:1, frmLevel0016:1};
+function controlsShown(F){
+  if (oskExplicit!==null) return !!oskExplicit;
+  if (!F || !COARSE) return false;
+  if (OSK_HIDDEN[F.name]) return false;
+  return !!(F.L && F.L.keys);
+}
+function updateOskButton(){
+  if (!oskBtn) return;
+  var on = controlsShown(current);
+  oskBtn.textContent = on ? "Hide On-Screen Controls" : "Show On-Screen Controls";
+  oskBtn.classList.toggle("on", on);
+  oskBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  var rc = rcToggle && rcToggle.style.display!=="none";
+  oskBtn.style.bottom = rc ? "40px" : "8px";
+}
 var current = null;      // main form instance
 var dialogStack = [];    // modal dialog forms (ShowDialog)
 var modalCount = 0;
@@ -53,11 +71,14 @@ function buildShell(){
   ctxMenu = el("div","ctx-menu",document.body); ctxMenu.style.display="none";
   keybar = el("div","keybar",app);
   var tools = el("div","tools",app);
-  var t1 = el("button","tool-btn",tools); t1.textContent = "On-screen controls"; t1.onclick=function(){ COARSE=!COARSE; refreshKeybar(); };
-  rcToggle = el("button","tool-btn rc-toggle",tools); rcToggle.textContent = "Right-click mode: off";
+  rcToggle = el("button","tool-btn rc-toggle",tools); rcToggle.type="button"; rcToggle.textContent = "Right-click mode: off";
   rcToggle.onclick=function(){ G.rcArmed=!G.rcArmed; rcToggle.textContent="Right-click mode: "+(G.rcArmed?"ON (next tap)":"off"); rcToggle.classList.toggle("on",G.rcArmed); };
+  oskBtn = el("button","osk-toggle",app); oskBtn.type="button";
+  oskBtn.onclick=function(){ oskExplicit=!controlsShown(current); refreshKeybar(); };
+  updateOskButton();
   window.addEventListener("resize", fit);
   document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("input", onInputChar, true);
   document.addEventListener("pointerdown", function(e){ if (ctxMenu.style.display!=="none" && !ctxMenu.contains(e.target)) hideCtx(); }, true);
 }
 
@@ -211,7 +232,7 @@ FP.mount = function(){
   return w;
 };
 FP.startTimers = function(){ for (var n in this.t){ this.t[n]=new Timer(this,n,this.def.controls[n]); } };
-FP.close = function(){ this.closed=true; for (var n in this.t) if (this.t[n]) this.t[n].stop(); if (this.win && this.win.parentNode) this.win.parentNode.removeChild(this.win); };
+FP.close = function(){ this.closed=true; if (G.clearDragTool) G.clearDragTool(this); for (var n in this.t) if (this.t[n]) this.t[n].stop(); if (this.win && this.win.parentNode) this.win.parentNode.removeChild(this.win); };
 FP.userClose = async function(){
   if (this.dialog){ closeDialog(this); return; }
   if (this.L.onUserClose){ return this.L.onUserClose.call(this); }
@@ -230,10 +251,44 @@ FP.startResize = function(e, dir){
   function up(){ grip.removeEventListener("pointermove",mv); grip.removeEventListener("pointerup",up); grip.removeEventListener("pointercancel",up); }
   grip.addEventListener("pointermove",mv); grip.addEventListener("pointerup",up); grip.addEventListener("pointercancel",up);
 };
-/* hit test in client coords (top-most visible control) */
-FP.hit = function(px,py){
+/* hit test in client coords (top-most visible control).
+   touchPad (mobile only) enlarges listed targets without changing how they are drawn.
+   An exact hit on one of those targets wins. Otherwise an expanded hit that sits in
+   front of whatever was actually touched wins — the current active target first,
+   then the expanded hit whose center is nearest. */
+FP._zRank = function(ctl){
+  var rank=0, found=1e9;
+  function walk(list){ for (var i=0;i<list.length;i++){ if (list[i]===ctl) found=rank; rank++; if (list[i].children.length) walk(list[i].children); } }
+  walk(this.top); return found;
+};
+FP._hitExact = function(px,py){
   function walk(list){ for (var i=0;i<list.length;i++){ var c=list[i]; if (!c._visible) continue; if (c.contains(px,py)){ if (c.children.length){ var r=walk(c.children); if (r) return r; } return c; } } return null; }
   return walk(this.top);
+};
+FP._hitExpanded = function(px,py,spec,exact){
+  var names=spec.names||[], pad=spec.pad!=null?spec.pad:18, exactRank=exact?this._zRank(exact):1e9, hits=[];
+  for (var i=0;i<names.length;i++){
+    var c=this.c[names[i]];
+    if (!c || !c.isShown() || !c._enabled) continue;
+    if (this._zRank(c)>=exactRank) continue;
+    var x=c.absX(), y=c.absY(), w=c._w, h=c._h;
+    if (c.def.autoSize && c.e){ w=c.e.offsetWidth||w; h=c.e.offsetHeight||h; }
+    if (px>=x-pad && py>=y-pad && px<x+w+pad && py<y+h+pad){
+      var dx=px-(x+w/2), dy=py-(y+h/2); hits.push({c:c, d:dx*dx+dy*dy});
+    }
+  }
+  if (!hits.length) return null;
+  var active=typeof spec.active==="function"?spec.active():spec.active;
+  if (active){ for (var j=0;j<hits.length;j++) if (hits[j].c.name===active) return hits[j].c; }
+  hits.sort(function(a,b){ return a.d-b.d; });
+  return hits[0].c;
+};
+FP.hit = function(px,py){
+  var exact=this._hitExact(px,py);
+  var spec=this.L && this.L.touchPad;
+  if (!spec || !COARSE) return exact;
+  if (exact && spec.names && spec.names.indexOf(exact.name)>=0) return exact;
+  return this._hitExpanded(px,py,spec,exact) || exact;
 };
 FP.fire = function(key){ var h=this.L.on && this.L.on[key]; if (h){ var a=Array.prototype.slice.call(arguments,1); try { return h.apply(this,a); } catch(err){ console.error(err); } } };
 /* common helpers used by level logic */
@@ -272,7 +327,7 @@ function bindPointer(F){
     if (F.lp && (Math.abs(pt.x-F.lp.x)>10||Math.abs(pt.y-F.lp.y)>10)){ clearTimeout(F.lp.id); F.lp=null; } });
   cl.addEventListener("pointerleave",function(e){ if (e.pointerType==="mouse"){ F.hover=null; F.lastPt=null; } });
   cl.addEventListener("pointerdown",function(e){
-    if (modalCount) return; var tag=e.target.tagName; var pt=toClient(F,e);
+    if (modalCount) return; F.lastPointerType=e.pointerType||"mouse"; var tag=e.target.tagName; var pt=toClient(F,e);
     sweep(pt, e.pointerType!=="mouse");
     var target=F.hit(pt.x,pt.y);
     if (e.button===2 || G.rcArmed){ if (G.rcArmed){ G.rcArmed=false; rcToggle.textContent="Right-click mode: off"; rcToggle.classList.remove("on"); e.preventDefault(); openContext(F,target,e.clientX,e.clientY); F.down=null; } return; }
@@ -304,31 +359,148 @@ function openContext(F, target, cx, cy){
 }
 function hideCtx(){ ctxMenu.style.display="none"; }
 
+/* Draggable mouse cursor / wand. The hotspot sits a little above the finger
+   so the tip stays visible. Direct touches elsewhere on the level are unchanged. */
+var CURSOR_SVG = '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 1.5 L3 24 L9.2 17.6 L14.2 27.2 L18.2 25.2 L13.2 15.6 L22.5 15.2 Z" fill="#ffffff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+var WAND_SVG = '<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M12 10 L46 46" stroke="#5c3317" stroke-width="6" stroke-linecap="round"/><path d="M12 10 L46 46" stroke="#e6c08a" stroke-width="2" stroke-linecap="round"/><path d="M8 0.5 L9.6 5.2 L14.6 5.6 L10.7 8.8 L11.8 13.8 L8 11 L4.2 13.8 L5.3 8.8 L1.4 5.6 L6.4 5.2 Z" fill="#ffe566" stroke="#b8860b" stroke-width="0.8" stroke-linejoin="round"/></svg>';
+G.touchUI = function(){ return COARSE; };
+G.mountDragTool = function(F, kind, opts){
+  G.clearDragTool(F);
+  if (!F || !F.clientEl || F.closed || !COARSE) return null;
+  opts = opts || {};
+  var tool = document.createElement("div");
+  tool.className = "ptr-tool ptr-"+(kind==="wand"?"wand":"cursor");
+  tool.innerHTML = kind==="wand" ? WAND_SVG : CURSOR_SVG;
+  tool.setAttribute("role","img");
+  tool.setAttribute("aria-label", kind==="wand" ? "Magic wand" : "Mouse cursor");
+  var hot = kind==="wand" ? {x:8, y:2} : {x:3, y:2};
+  var lift = opts.lift!=null ? opts.lift : (kind==="wand" ? 36 : 28);
+  function place(tx, ty){
+    tx = Math.max(0, Math.min(F.w-1, tx));
+    ty = Math.max(0, Math.min(F.h-1, ty));
+    tool.style.left = (tx-hot.x)+"px";
+    tool.style.top = (ty-hot.y)+"px";
+    tool._tip = {x:tx, y:ty};
+  }
+  place(opts.x!=null ? opts.x : Math.round(F.w/2), opts.y!=null ? opts.y : Math.round(F.h-78));
+  F.clientEl.appendChild(tool);
+  F._dragTool = tool;
+  var dragId = null;
+  function moveTo(e){
+    var pt = toClient(F, e);
+    place(pt.x, pt.y-lift);
+    if (F.sweep && !F.closed) F.sweep(tool._tip, true);
+  }
+  tool.addEventListener("pointerdown", function(e){
+    e.stopPropagation(); e.preventDefault();
+    dragId = e.pointerId; tool.classList.add("dragging");
+    try{ tool.setPointerCapture(e.pointerId); }catch(_){}
+    moveTo(e);
+  });
+  tool.addEventListener("pointermove", function(e){
+    if (dragId===null || e.pointerId!==dragId) return;
+    e.stopPropagation(); e.preventDefault();
+    moveTo(e);
+  });
+  function end(e){
+    if (dragId===null || (e && e.pointerId!==dragId)) return;
+    dragId=null; tool.classList.remove("dragging");
+    if (e) e.stopPropagation();
+  }
+  tool.addEventListener("pointerup", end);
+  tool.addEventListener("pointercancel", end);
+  tool.addEventListener("contextmenu", function(e){ e.preventDefault(); e.stopPropagation(); });
+  tool.addEventListener("selectstart", function(e){ e.preventDefault(); });
+  return tool;
+};
+G.clearDragTool = function(F){
+  if (!F) return;
+  if (F._dragTool && F._dragTool.parentNode) F._dragTool.parentNode.removeChild(F._dragTool);
+  F._dragTool=null;
+};
+
 /* ---------------- keyboard ---------------- */
 var KEYMAP={" ":"Space","Spacebar":"Space","ArrowRight":"Right","ArrowLeft":"Left","ArrowUp":"Up","ArrowDown":"Down","Right":"Right","Left":"Left","Up":"Up","Down":"Down",".":"OemPeriod",">":"OemPeriod","Shift":"Shift","Enter":"Enter","Escape":"Escape"};
+var pendingChar = false;
 function keyName(k){ if (KEYMAP[k]) return KEYMAP[k]; if (k.length===1) return k.toUpperCase(); return k; }
 function onKeyDown(e){
+  // iOS virtual keyboards often send Unidentified/Process. The following input event has the character.
+  if (e.key==="Unidentified" || e.key==="Process"){ pendingChar=true; return; }
+  pendingChar=false;
   if (modalCount){ var m=modalLayer.lastChild; if (m && m._onkey && (e.key==="Enter"||e.key==="Escape"||e.key===" ")){ e.preventDefault(); m._onkey(e.key); } return; }
   var F = dialogStack.length ? dialogStack[dialogStack.length-1] : current; if (!F) return;
   var ae=document.activeElement, inField = ae && (ae.tagName==="INPUT"||ae.tagName==="TEXTAREA");
   if (inField && !F.keyPreview) return;
-  var k=keyName(e.key); if (/^(Space|Right|Left|Up|Down)$/.test(k)) e.preventDefault();
+  var k=keyName(e.key);
+  if (F.name==="frmLevel0011" && F.vars && F.vars.started && F.vars.typeLetters && !F.vars.trapped && k==="O") e.preventDefault();
+  if (/^(Space|Right|Left|Up|Down)$/.test(k)) e.preventDefault();
   if (F.L.on && F.L.on["form.keydown"]) F.fire("form.keydown", k);
 }
+function onInputChar(e){
+  if (!pendingChar) return;
+  pendingChar=false;
+  var t=e.target;
+  if (!t || (t.tagName!=="INPUT" && t.tagName!=="TEXTAREA")) return;
+  var F = dialogStack.length ? dialogStack[dialogStack.length-1] : current;
+  if (!F || !F.L || !F.L.on || !F.L.on["form.keydown"]) return;
+  if (F.vars && F.vars.trapped) return;
+  var data = e.data!=null ? String(e.data) : "";
+  if (!data && t.value) data = t.value.charAt(t.value.length-1);
+  for (var i=0;i<data.length;i++){
+    var ch=data.charAt(i);
+    var k = ch===" " ? "Space" : ch==="." ? "OemPeriod" : (ch.length===1 ? ch.toUpperCase() : ch);
+    F.fire("form.keydown", k);
+  }
+}
 G.pressKey = function(k){ var F=dialogStack.length?dialogStack[dialogStack.length-1]:current; if (!F||modalCount) return; F.fire("form.keydown", k); };
+function focusField(el){
+  if (!el || !el.focus) return;
+  try{ el.focus(); if (el.setSelectionRange){ var n=el.value.length; el.setSelectionRange(n,n); } }catch(_){}
+}
 
 /* on-screen key bar (mobile) */
 function refreshKeybar(){
-  keybar.innerHTML=""; var F=current; if (!F) return; var keys=F.L.keys;
-  rcToggle.style.display = (F.L.rightClick && COARSE) ? "" : "none";
-  if (!keys || !COARSE){ keybar.style.display="none"; fit(); return; }
+  keybar.innerHTML=""; var F=current;
+  if (rcToggle) rcToggle.style.display = (F && F.L && F.L.rightClick && COARSE) ? "" : "none";
+  updateOskButton();
+  if (!F){ keybar.style.display="none"; fit(); return; }
+  var want = controlsShown(F) && !(F.vars && F.vars.suppressKeys);
+  if (F.L.syncTools) F.L.syncTools(!!(want && COARSE));
+  var keys=F.L.keys;
+  if (!keys || !want){ keybar.style.display="none"; fit(); return; }
   keybar.style.display="";
   function addKey(label, k, repeat, cls){
-    var b=el("button","okey"+(cls?" "+cls:""),keybar); b.textContent=label; var rep=null, del=null;
-    function stop(){ clearTimeout(del); clearInterval(rep); del=rep=null; b.classList.remove("down"); }
-    b.addEventListener("pointerdown",function(e){ e.preventDefault(); b.classList.add("down"); G.pressKey(k); if (repeat){ del=setTimeout(function(){ rep=setInterval(function(){ G.pressKey(k); },33); },250); } });
-    b.addEventListener("pointerup",stop); b.addEventListener("pointerleave",stop); b.addEventListener("pointercancel",stop);
+    var b=el("button","okey"+(cls?" "+cls:""),keybar); b.type="button"; b.textContent=label; var rep=null, del=null, holding=false;
+    function stop(){ holding=false; clearTimeout(del); clearInterval(rep); del=rep=null; b.classList.remove("down"); }
+    b.addEventListener("pointerdown",function(e){
+      var opening=false;
+      if (current && current.L && current.L.prepareKey){
+        var prep=current.L.prepareKey(k, e);
+        if (prep && prep.focus){ opening=true; focusField(prep.focus); }
+      }
+      // A trap key focuses a real field from this gesture. preventDefault here would
+      // swallow the click iOS needs in order to show the native keyboard.
+      if (!opening) e.preventDefault();
+      holding=true; b.classList.add("down");
+      try{ b.setPointerCapture(e.pointerId); }catch(_){}
+      G.pressKey(k);
+      if (repeat){ del=setTimeout(function(){ if (!holding) return; rep=setInterval(function(){ if (holding) G.pressKey(k); },33); },250); }
+    });
+    b.addEventListener("click",function(e){
+      if (!(current && current.L && current.L.prepareKey)) return;
+      var prep=current.L.prepareKey(k, e);
+      if (prep && prep.focus){ e.preventDefault(); focusField(prep.focus); }
+    });
+    b.addEventListener("pointerup",function(e){
+      if (current && current.L && current.L.prepareKey){
+        var prep=current.L.prepareKey(k, e);
+        if (prep && prep.focus) focusField(prep.focus);
+      }
+      stop();
+    });
+    b.addEventListener("pointercancel",stop);
     b.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+    b.addEventListener("selectstart",function(e){ e.preventDefault(); });
   }
   if (keys==="letters"){
     ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM."].forEach(function(row){ var r=el("div","krow",keybar); var saved=keybar; keybar=r; row.split("").forEach(function(ch){ addKey(ch, ch==="."?"OemPeriod":ch, false); }); keybar=saved; });
@@ -336,12 +508,13 @@ function refreshKeybar(){
   } else if (keys==="arrows"){
     var pad=el("div","dpad",keybar); var sv2=keybar; keybar=pad;
     addKey("\u25B2","Up",true,"k-up"); addKey("\u25C0","Left",true,"k-left"); addKey("\u25B6","Right",true,"k-right"); addKey("\u25BC","Down",true,"k-down"); keybar=sv2;
-  } else if (keys==="space"){ addKey("SPACE BAR","Space",false,"wide big"); }
+  } else if (keys==="space"){ addKey("SPACE BAR","Space",true,"wide big"); }
   fit();
 }
+G.refreshKeys = refreshKeybar;
 
 /* ---------------- modal MessageBox ---------------- */
-function msgbox(text, title, buttons, icon){
+function msgbox(text, title, buttons, icon, opts){
   return new Promise(function(resolve){
     modalCount++; var ov=el("div","mb-overlay",modalLayer); var box=el("div","mb win dialog",ov);
     var tb=el("div","titlebar",box); el("span","ttext",tb).textContent=title||"";
@@ -350,9 +523,12 @@ function msgbox(text, title, buttons, icon){
     var bt=el("div","mb-buttons",box);
     function done(v){ modalCount--; ov.parentNode && ov.parentNode.removeChild(ov); resolve(v); }
     var list = buttons==="YesNo" ? ["Yes","No"] : ["OK"];
-    list.forEach(function(b){ var x=el("button","mb-btn",bt); x.textContent=b; x.addEventListener("click",function(){ done(b); }); });
+    list.forEach(function(b){ var x=el("button","mb-btn",bt); x.type="button"; x.textContent=b; x.addEventListener("click",function(){
+      if (opts && opts.refocus) focusField(opts.refocus);
+      done(b);
+    }); });
     ov._onkey=function(k){ if (k==="Escape") done(buttons==="YesNo"?"No":"OK"); else done(buttons==="YesNo"?"No":"OK"); };
-    var btns=bt.querySelectorAll("button"); setTimeout(function(){ btns[btns.length-1].focus(); },0);
+    if (!(opts && opts.keepFocus)){ var btns=bt.querySelectorAll("button"); setTimeout(function(){ btns[btns.length-1].focus(); },0); }
   });
 }
 G.msgbox = msgbox;
@@ -389,7 +565,9 @@ function fit(){
   var F=current; if (!F||!F.win) return;
   var fw=F.w+8, fh=F.h+34; // frame + title bar
   var kb = keybar.style.display==="none" ? 0 : keybar.offsetHeight+8;
-  var availW = innerWidth-12, availH = innerHeight-kb-46;
+  var oskH = oskBtn ? Math.max(oskBtn.offsetHeight, 48)+14 : 62;
+  if (rcToggle && rcToggle.style.display!=="none") oskH += 32;
+  var availW = innerWidth-12, availH = innerHeight-kb-oskH;
   var sc=Math.min(availW/fw, availH/fh); sc=Math.min(sc, 2.2); sc=Math.max(sc,0.3);
   if (F.sizable) sc=Math.min(sc, availW/(Math.max(fw,620)));
   G.scale=sc; stageWrap.style.width=(fw*sc)+"px"; stageWrap.style.height=(fh*sc)+"px";

@@ -55,15 +55,20 @@ body{background:linear-gradient(#2a77b5,#174a73)}
 /* on-screen controls */
 .keybar{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
 .krow{display:flex;gap:4px;justify-content:center}
-.okey{min-width:30px;height:42px;padding:0 6px;font:bold 16px 'Segoe UI',Tahoma,sans-serif;background:#f4f4f4;border:1px solid #888;border-bottom-width:3px;border-radius:6px;touch-action:none;-webkit-user-select:none;user-select:none}
+.okey{min-width:30px;height:42px;padding:0 6px;font:bold 16px 'Segoe UI',Tahoma,sans-serif;background:#f4f4f4;border:1px solid #888;border-bottom-width:3px;border-radius:6px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .okey.down{background:#ffd54a;transform:translateY(1px)}
 .okey.wide{min-width:200px}
 .okey.big{height:56px;font-size:18px}
 .dpad{display:grid;grid-template-columns:60px 60px 60px;grid-template-rows:52px 52px;gap:6px}
 .dpad .okey{width:60px;height:52px;font-size:22px}
 .k-up{grid-column:2;grid-row:1}.k-left{grid-column:1;grid-row:2}.k-down{grid-column:2;grid-row:2}.k-right{grid-column:3;grid-row:2}
-.tools{position:fixed;right:6px;bottom:4px;display:flex;gap:6px;opacity:.85}
+.tools{position:fixed;right:6px;bottom:4px;display:flex;gap:6px;opacity:.85;z-index:60}
 .tool-btn{font:11px 'Segoe UI',Tahoma,sans-serif;background:rgba(255,255,255,.85);border:1px solid #567;border-radius:10px;padding:3px 9px;cursor:pointer}
 .tool-btn.on{background:#ffd54a}
+.osk-toggle{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:50;min-height:48px;max-width:calc(100vw - 20px);padding:12px 18px;font:bold 16px/1.2 'Segoe UI',Tahoma,sans-serif;color:#0b2540;background:#fff;border:3px solid #08315c;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.4);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.osk-toggle.on{background:#ffd54a;border-color:#8a6400;color:#1a1400}
+.ptr-tool{position:absolute;z-index:90;width:44px;height:44px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.ptr-tool svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+.ptr-tool.dragging{cursor:grabbing}
 .closed{color:#fff;text-align:center;padding:60px 20px;font:16px 'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;gap:14px;align-items:center;width:min(520px,94vw)}
 .closed-title{font-size:22px;font-weight:bold}
