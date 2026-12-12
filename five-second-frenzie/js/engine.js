@@ -40,24 +40,28 @@ G.parseScores = function(text){
 G.scoresToText = function(list){ return list.map(function(s){ return s.name + "  " + s.scoreText; }).join("  "); };
 
 /* ---------------- DOM shell ---------------- */
-var app, stageWrap, win, titleText, client, keybar, modalLayer, ctxMenu, rcToggle, oskBtn;
-var oskExplicit = null; // null = per-level default; true/false once the player toggles
-/* Levels whose on-screen keys stay hidden until the player asks for them. */
-var OSK_HIDDEN = {frmLevel0001:1, frmLevel0015:1, frmLevel0016:1};
+var app, stageWrap, win, titleText, client, keybar, dock, modalLayer, ctxMenu, rcToggle, oskBtn, toolsEl;
+var oskExplicit = null; // null = this level's default; true/false after the player toggles. Reset on every go().
+/* On-screen controls start ON only on these levels. Every other screen starts OFF. */
+var OSK_DEFAULT_ON = {frmLevel0011:1, frmLevel0013:1, frmLevel0019:1};
 function controlsShown(F){
-  if (oskExplicit!==null) return !!oskExplicit;
   if (!F || !COARSE) return false;
-  if (OSK_HIDDEN[F.name]) return false;
-  return !!(F.L && F.L.keys);
+  if (oskExplicit!==null) return !!oskExplicit;
+  return !!OSK_DEFAULT_ON[F.name];
 }
 function updateOskButton(){
   if (!oskBtn) return;
+  var touch = !!COARSE;
+  if (app) app.classList.toggle("touch-ui", touch);
+  /* The Show/Hide button is a touch control. Desktop browsers never show it. */
+  oskBtn.style.display = touch ? "" : "none";
+  oskBtn.setAttribute("aria-hidden", touch ? "false" : "true");
+  if (dock) dock.style.display = touch ? "" : "none";
   var on = controlsShown(current);
   oskBtn.textContent = on ? "Hide On-Screen Controls" : "Show On-Screen Controls";
   oskBtn.classList.toggle("on", on);
   oskBtn.setAttribute("aria-pressed", on ? "true" : "false");
-  var rc = rcToggle && rcToggle.style.display!=="none";
-  oskBtn.style.bottom = rc ? "40px" : "8px";
+  oskBtn.style.bottom = "";
 }
 var current = null;      // main form instance
 var dialogStack = [];    // modal dialog forms (ShowDialog)
@@ -70,14 +74,21 @@ function buildShell(){
   modalLayer = el("div","modal-layer",document.body);
   ctxMenu = el("div","ctx-menu",document.body); ctxMenu.style.display="none";
   keybar = el("div","keybar",app);
-  var tools = el("div","tools",app);
-  rcToggle = el("button","tool-btn rc-toggle",tools); rcToggle.type="button"; rcToggle.textContent = "Right-click mode: off";
-  rcToggle.onclick=function(){ G.rcArmed=!G.rcArmed; rcToggle.textContent="Right-click mode: "+(G.rcArmed?"ON (next tap)":"off"); rcToggle.classList.toggle("on",G.rcArmed); };
-  oskBtn = el("button","osk-toggle",app); oskBtn.type="button";
+  dock = el("div","dock",app);
+  oskBtn = el("button","osk-toggle",dock); oskBtn.type="button";
   oskBtn.onclick=function(){ oskExplicit=!controlsShown(current); refreshKeybar(); };
+  toolsEl = el("div","tools",dock);
+  rcToggle = el("button","tool-btn rc-toggle",toolsEl); rcToggle.type="button"; rcToggle.textContent = "Right-click mode: off";
+  rcToggle.onclick=function(){ G.rcArmed=!G.rcArmed; rcToggle.textContent="Right-click mode: "+(G.rcArmed?"ON (next tap)":"off"); rcToggle.classList.toggle("on",G.rcArmed); };
   updateOskButton();
   window.addEventListener("resize", fit);
+  if (window.visualViewport){
+    visualViewport.addEventListener("resize", fit);
+    visualViewport.addEventListener("scroll", fit);
+  }
   document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keyup", onKeyUp, true);
+  window.addEventListener("blur", stopArrowHold);
   document.addEventListener("input", onInputChar, true);
   document.addEventListener("pointerdown", function(e){ if (ctxMenu.style.display!=="none" && !ctxMenu.contains(e.target)) hideCtx(); }, true);
 }
@@ -119,6 +130,14 @@ P.isShown = function(){ if (!this._visible) return false; var p=this.parentName?
 P.create = function(container){
   var d=this.def, t=this.type, e;
   if (t==="TextBox"){ e = el(d.multiline?"textarea":"input","ctl textbox",container); if (!d.multiline) e.type="text"; if (d.maxLength) e.maxLength=d.maxLength; e.value=this._text; e.spellcheck=false; e.autocomplete="off";
+    if (this.form.name==="frmFinished" && this.name==="txtName"){
+      e.classList.add("hs-name");
+      e.setAttribute("autofocus","autofocus");
+      e.setAttribute("inputmode","text");
+      e.setAttribute("enterkeyhint","done");
+      e.setAttribute("autocomplete","nickname");
+      e.setAttribute("autocapitalize","words");
+    }
     var self=this; e.addEventListener("input",function(){ self._text=e.value; }); }
   else if (t==="NumericUpDown"){ e = el("input","ctl numeric",container); e.type="number"; e.min=d.minimum||0; e.max=d.maximum||100; e.value=this._value; var s2=this; e.addEventListener("input",function(){ var v=parseInt(e.value,10); if(!isNaN(v)) s2._value=Math.max(d.minimum||0,Math.min(d.maximum||100,v)); }); e.addEventListener("change",function(){ e.value=s2._value; }); }
   else e = el("div","ctl t-"+t,container);
@@ -323,12 +342,15 @@ function bindPointer(F){
     var h2=F.hit(pt.x,pt.y); setHover(h2||"form"); F.lastPt=pt;
   }
   F.sweep=sweep;
-  cl.addEventListener("pointermove",function(e){ if (modalCount) return; var pt=toClient(F,e); sweep(pt, e.pointerType!=="mouse");
+  /* Hover levels 3, 4, 5, 7 and 12 set toolHover. A finger drag must not
+     reveal or collide; only a real mouse, or the on-screen cursor/wand, does. */
+  function fingerBlocked(e){ return e.pointerType && e.pointerType!=="mouse" && F.L && F.L.toolHover; }
+  cl.addEventListener("pointermove",function(e){ if (modalCount) return; if (fingerBlocked(e)) return; var pt=toClient(F,e); sweep(pt, e.pointerType!=="mouse");
     if (F.lp && (Math.abs(pt.x-F.lp.x)>10||Math.abs(pt.y-F.lp.y)>10)){ clearTimeout(F.lp.id); F.lp=null; } });
   cl.addEventListener("pointerleave",function(e){ if (e.pointerType==="mouse"){ F.hover=null; F.lastPt=null; } });
   cl.addEventListener("pointerdown",function(e){
     if (modalCount) return; F.lastPointerType=e.pointerType||"mouse"; var tag=e.target.tagName; var pt=toClient(F,e);
-    sweep(pt, e.pointerType!=="mouse");
+    if (!fingerBlocked(e)) sweep(pt, e.pointerType!=="mouse");
     var target=F.hit(pt.x,pt.y);
     if (e.button===2 || G.rcArmed){ if (G.rcArmed){ G.rcArmed=false; rcToggle.textContent="Right-click mode: off"; rcToggle.classList.remove("on"); e.preventDefault(); openContext(F,target,e.clientX,e.clientY); F.down=null; } return; }
     if (tag!=="INPUT" && tag!=="TEXTAREA"){ e.preventDefault(); if (document.activeElement && document.activeElement.blur && document.activeElement!==document.body) document.activeElement.blur(); }
@@ -359,8 +381,12 @@ function openContext(F, target, cx, cy){
 }
 function hideCtx(){ ctxMenu.style.display="none"; }
 
-/* Draggable mouse cursor / wand. The hotspot sits a little above the finger
-   so the tip stays visible. Direct touches elsewhere on the level are unchanged. */
+/* Draggable mouse cursor / wand. Hover on toolHover levels comes only from
+   this hotspot (or a real mouse). The invisible grab pad is larger than the
+   glyph so a finger can hold it; collision and reveals use the tip alone.
+   tipOnly keeps the tip glued to the drag delta, so grabbing the pad never
+   teleports the tip onto a wall. Otherwise the tip floats `lift` px above
+   the finger so it stays visible. */
 var CURSOR_SVG = '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 1.5 L3 24 L9.2 17.6 L14.2 27.2 L18.2 25.2 L13.2 15.6 L22.5 15.2 Z" fill="#ffffff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 var WAND_SVG = '<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M12 10 L46 46" stroke="#5c3317" stroke-width="6" stroke-linecap="round"/><path d="M12 10 L46 46" stroke="#e6c08a" stroke-width="2" stroke-linecap="round"/><path d="M8 0.5 L9.6 5.2 L14.6 5.6 L10.7 8.8 L11.8 13.8 L8 11 L4.2 13.8 L5.3 8.8 L1.4 5.6 L6.4 5.2 Z" fill="#ffe566" stroke="#b8860b" stroke-width="0.8" stroke-linejoin="round"/></svg>';
 G.touchUI = function(){ return COARSE; };
@@ -375,27 +401,48 @@ G.mountDragTool = function(F, kind, opts){
   tool.setAttribute("aria-label", kind==="wand" ? "Magic wand" : "Mouse cursor");
   var hot = kind==="wand" ? {x:8, y:2} : {x:3, y:2};
   var lift = opts.lift!=null ? opts.lift : (kind==="wand" ? 36 : 28);
+  var grabSize = opts.grab!=null ? opts.grab : (kind==="wand" ? 120 : 96);
+  var pad = document.createElement("div");
+  pad.className = "ptr-grab";
+  pad.style.width = grabSize+"px";
+  pad.style.height = grabSize+"px";
+  /* Center the pad on the glyph body, which hangs down-right of the hotspot. */
+  var body = kind==="wand" ? {x:22, y:24} : {x:12, y:14};
+  pad.style.left = (body.x - grabSize/2)+"px";
+  pad.style.top = (body.y - grabSize/2)+"px";
+  tool.appendChild(pad);
+  tool.dataset.grab = String(grabSize);
+  tool.dataset.tipOnly = opts.tipOnly ? "1" : "0";
   function place(tx, ty){
     tx = Math.max(0, Math.min(F.w-1, tx));
     ty = Math.max(0, Math.min(F.h-1, ty));
     tool.style.left = (tx-hot.x)+"px";
     tool.style.top = (ty-hot.y)+"px";
     tool._tip = {x:tx, y:ty};
+    tool.dataset.tipX = String(Math.round(tx));
+    tool.dataset.tipY = String(Math.round(ty));
   }
   place(opts.x!=null ? opts.x : Math.round(F.w/2), opts.y!=null ? opts.y : Math.round(F.h-78));
   F.clientEl.appendChild(tool);
   F._dragTool = tool;
-  var dragId = null;
+  if (opts.prime && F.sweep) F.sweep(tool._tip, false);
+  var dragId = null, offX = 0, offY = 0;
   function moveTo(e){
     var pt = toClient(F, e);
-    place(pt.x, pt.y-lift);
+    if (opts.tipOnly) place(pt.x + offX, pt.y + offY);
+    else place(pt.x, pt.y - lift);
     if (F.sweep && !F.closed) F.sweep(tool._tip, true);
   }
   tool.addEventListener("pointerdown", function(e){
     e.stopPropagation(); e.preventDefault();
     dragId = e.pointerId; tool.classList.add("dragging");
     try{ tool.setPointerCapture(e.pointerId); }catch(_){}
-    moveTo(e);
+    if (opts.tipOnly){
+      var pt = toClient(F, e);
+      offX = tool._tip.x - pt.x;
+      offY = tool._tip.y - pt.y;
+      /* Leave the tip where it is. A grab on the pad must not sweep the finger point. */
+    } else moveTo(e);
   });
   tool.addEventListener("pointermove", function(e){
     if (dragId===null || e.pointerId!==dragId) return;
@@ -405,7 +452,7 @@ G.mountDragTool = function(F, kind, opts){
   function end(e){
     if (dragId===null || (e && e.pointerId!==dragId)) return;
     dragId=null; tool.classList.remove("dragging");
-    if (e) e.stopPropagation();
+    if (e){ e.stopPropagation(); e.preventDefault(); }
   }
   tool.addEventListener("pointerup", end);
   tool.addEventListener("pointercancel", end);
@@ -422,7 +469,51 @@ G.clearDragTool = function(F){
 /* ---------------- keyboard ---------------- */
 var KEYMAP={" ":"Space","Spacebar":"Space","ArrowRight":"Right","ArrowLeft":"Left","ArrowUp":"Up","ArrowDown":"Down","Right":"Right","Left":"Left","Up":"Up","Down":"Down",".":"OemPeriod",">":"OemPeriod","Shift":"Shift","Enter":"Enter","Escape":"Escape"};
 var pendingChar = false;
+/* Desktop hold-repeat for the levels that cannot be finished on a slow OS
+   key repeat. One step on keydown, then a steady step while the key stays
+   down. Mobile keeps the on-screen pad's own timing. ~20ms is a full
+   Level 13 crossing (117 steps) in about 2.3s, inside the 5 second clock. */
+var HOLD_LEVELS = {frmLevel0013:1, frmLevel0016:1, frmLevel0019:1};
+var HOLD_MS = 20;
+var heldArrow = {};
+var holdRaf = 0;
 function keyName(k){ if (KEYMAP[k]) return KEYMAP[k]; if (k.length===1) return k.toUpperCase(); return k; }
+function anyHeld(){ return heldArrow.Right || heldArrow.Left || heldArrow.Up || heldArrow.Down; }
+function stopArrowHold(){
+  heldArrow = {};
+  if (holdRaf){ cancelAnimationFrame(holdRaf); holdRaf = 0; }
+}
+function desktopHold(F){
+  return !COARSE && F && !F.closed && !modalCount && !dialogStack.length && HOLD_LEVELS[F.name];
+}
+function fireHeld(F){
+  if (heldArrow.Right) F.fire("form.keydown", "Right");
+  if (heldArrow.Left) F.fire("form.keydown", "Left");
+  if (heldArrow.Up) F.fire("form.keydown", "Up");
+  if (heldArrow.Down) F.fire("form.keydown", "Down");
+}
+function armArrowHold(){
+  if (holdRaf) return;
+  var last = 0, bank = 0;
+  function frame(ts){
+    holdRaf = 0;
+    var F = current;
+    if (!desktopHold(F) || !anyHeld()){ stopArrowHold(); return; }
+    if (!last) last = ts;
+    bank += ts - last;
+    last = ts;
+    var n = 0;
+    while (bank >= HOLD_MS && n < 3){
+      bank -= HOLD_MS;
+      n++;
+      if (!desktopHold(current)){ stopArrowHold(); return; }
+      fireHeld(current);
+    }
+    if (bank > HOLD_MS) bank = 0;
+    if (anyHeld() && desktopHold(current)) holdRaf = requestAnimationFrame(frame);
+  }
+  holdRaf = requestAnimationFrame(frame);
+}
 function onKeyDown(e){
   // iOS virtual keyboards often send Unidentified/Process. The following input event has the character.
   if (e.key==="Unidentified" || e.key==="Process"){ pendingChar=true; return; }
@@ -434,7 +525,21 @@ function onKeyDown(e){
   var k=keyName(e.key);
   if (F.name==="frmLevel0011" && F.vars && F.vars.started && F.vars.typeLetters && !F.vars.trapped && k==="O") e.preventDefault();
   if (/^(Space|Right|Left|Up|Down)$/.test(k)) e.preventDefault();
+  if (desktopHold(F) && /^(Right|Left|Up|Down)$/.test(k)){
+    if (e.repeat) return; // OS auto-repeat is too slow and would double-step
+    if (heldArrow[k]) return;
+    heldArrow[k] = true;
+    F.fire("form.keydown", k);
+    armArrowHold();
+    return;
+  }
   if (F.L.on && F.L.on["form.keydown"]) F.fire("form.keydown", k);
+}
+function onKeyUp(e){
+  var k=keyName(e.key);
+  if (!heldArrow[k]) return;
+  heldArrow[k] = false;
+  if (!anyHeld()) stopArrowHold();
 }
 function onInputChar(e){
   if (!pendingChar) return;
@@ -457,11 +562,33 @@ function focusField(el){
   if (!el || !el.focus) return;
   try{ el.focus(); if (el.setSelectionRange){ var n=el.value.length; el.setSelectionRange(n,n); } }catch(_){}
 }
+/* Called after the finished screen is laid out, still inside the click that
+   opened it when the player came from a button. Clearing the window scale
+   for this turn lets iOS Safari accept the focus and raise the keyboard;
+   the next frame puts the scale back and keeps the field in view. */
+G.focusNameEntry = function(input){
+  if (!input || !input.focus) return;
+  var win = input.closest ? input.closest(".win") : null;
+  holdScale = true;
+  if (win) win.style.transform = "none";
+  try {
+    input.focus();
+    if (input.setSelectionRange){ var n=input.value.length; input.setSelectionRange(0, n); }
+  } catch(_){}
+  try { input.scrollIntoView({block:"center", inline:"nearest"}); } catch(_){}
+  requestAnimationFrame(function(){
+    try { input.focus(); if (input.setSelectionRange){ var n2=input.value.length; input.setSelectionRange(0, n2); } } catch(_){}
+    holdScale = false;
+    fit();
+  });
+};
 
 /* on-screen key bar (mobile) */
 function refreshKeybar(){
   keybar.innerHTML=""; var F=current;
-  if (rcToggle) rcToggle.style.display = (F && F.L && F.L.rightClick && COARSE) ? "" : "none";
+  var showRc = !!(F && F.L && F.L.rightClick && COARSE);
+  if (rcToggle) rcToggle.style.display = showRc ? "" : "none";
+  if (toolsEl) toolsEl.style.display = showRc ? "" : "none";
   updateOskButton();
   if (!F){ keybar.style.display="none"; fit(); return; }
   var want = controlsShown(F) && !(F.vars && F.vars.suppressKeys);
@@ -535,7 +662,7 @@ G.msgbox = msgbox;
 
 /* ---------------- navigation ---------------- */
 function go(name){
-  hideCtx(); G.rcArmed=false; if (rcToggle){ rcToggle.textContent="Right-click mode: off"; rcToggle.classList.remove("on"); }
+  hideCtx(); stopArrowHold(); G.rcArmed=false; oskExplicit=null; if (rcToggle){ rcToggle.textContent="Right-click mode: off"; rcToggle.classList.remove("on"); }
   while (dialogStack.length) closeDialog(dialogStack[dialogStack.length-1]);
   if (current) current.close();
   var F = new Form(name); current=F; window.currentForm=F;
@@ -544,13 +671,37 @@ function go(name){
   F.startTimers();
   F.fire("form.load");
   refreshKeybar(); fit();
+  if (F.L && F.L.focusOnShow) F.L.focusOnShow();
   return F;
 }
 function showDialog(name){
   var F=new Form(name,{dialog:true}); dialogStack.push(F); modalCount; var ov=el("div","dlg-overlay",modalLayer); F.overlay=ov; ov.appendChild(F.mount()); F.startTimers(); F.fire("form.load"); fitDialog(F); return F;
 }
 function closeDialog(F){ var i=dialogStack.indexOf(F); if (i>=0) dialogStack.splice(i,1); F.close(); if (F.overlay && F.overlay.parentNode) F.overlay.parentNode.removeChild(F.overlay); }
-function fitDialog(F){ var fw=F.w+8, fh=F.h+34; var sc=Math.min(1.6,(innerWidth-16)/fw,(innerHeight-16)/fh); F.win.style.transform="scale("+sc+")"; F.win.style.transformOrigin="center center"; }
+function viewportBox(){
+  var vv=window.visualViewport;
+  return {
+    w: vv ? vv.width : innerWidth,
+    h: vv ? vv.height : innerHeight,
+    top: vv ? vv.offsetTop : 0,
+    left: vv ? vv.offsetLeft : 0
+  };
+}
+var vpLock="";
+var holdScale=false;
+function applyViewport(){
+  if (!app) return;
+  var b=viewportBox();
+  var key=Math.round(b.left)+","+Math.round(b.top)+","+Math.round(b.w)+","+Math.round(b.h);
+  if (key===vpLock) return;
+  vpLock=key;
+  app.style.left=Math.round(b.left)+"px";
+  app.style.top=Math.round(b.top)+"px";
+  app.style.width=Math.round(b.w)+"px";
+  app.style.height=Math.round(b.h)+"px";
+  app.style.right="auto";
+}
+function fitDialog(F){ var fw=F.w+8, fh=F.h+34; var b=viewportBox(); var sc=Math.min(1.6,(b.w-16)/fw,(b.h-16)/fh); F.win.style.transform="scale("+sc+")"; F.win.style.transformOrigin="center center"; }
 function exitApp(){
   if (current) current.close(); current=null; stageWrap.innerHTML=""; keybar.innerHTML=""; keybar.style.display="none";
   var d=el("div","closed",stageWrap); el("div","closed-title",d).textContent="Five Second FrenziE has closed.";
@@ -562,16 +713,23 @@ G.go=go; G.showDialog=showDialog; G.closeDialog=closeDialog; G.exitApp=exitApp;
 
 /* ---------------- responsive scaling ---------------- */
 function fit(){
+  applyViewport();
   var F=current; if (!F||!F.win) return;
   var fw=F.w+8, fh=F.h+34; // frame + title bar
-  var kb = keybar.style.display==="none" ? 0 : keybar.offsetHeight+8;
-  var oskH = oskBtn ? Math.max(oskBtn.offsetHeight, 48)+14 : 62;
-  if (rcToggle && rcToggle.style.display!=="none") oskH += 32;
-  var availW = innerWidth-12, availH = innerHeight-kb-oskH;
+  var cs=getComputedStyle(app);
+  var padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+  var padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+  var gap=parseFloat(cs.rowGap||cs.gap)||0;
+  var kbVisible=keybar.style.display!=="none";
+  var kb=kbVisible ? keybar.offsetHeight : 0;
+  var dockH=dock ? dock.offsetHeight : 0;
+  var gaps=gap+(kbVisible?gap:0);
+  var availW=Math.max(80, app.clientWidth-padX);
+  var availH=Math.max(80, app.clientHeight-padY-kb-dockH-gaps-4);
   var sc=Math.min(availW/fw, availH/fh); sc=Math.min(sc, 2.2); sc=Math.max(sc,0.3);
   if (F.sizable) sc=Math.min(sc, availW/(Math.max(fw,620)));
   G.scale=sc; stageWrap.style.width=(fw*sc)+"px"; stageWrap.style.height=(fh*sc)+"px";
-  F.win.style.transform="scale("+sc+")"; F.win.style.transformOrigin="0 0";
+  if (!holdScale){ F.win.style.transform="scale("+sc+")"; F.win.style.transformOrigin="0 0"; }
   dialogStack.forEach(fitDialog);
 }
 

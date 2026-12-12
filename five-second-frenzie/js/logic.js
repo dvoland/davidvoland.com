@@ -79,12 +79,12 @@ L.frmFinished = function(F){ var G=G_();
       else if (done===1) F.c.lblFinished.text="Next time, try finishing more than 1 level!!  But in the meantime, might as well enter your name and see your score.";
       else F.c.lblFinished.text="Next time, try finishing more than "+done+" levels!!  But in the meantime, might as well enter your name and see your score.";
       if (G.lives<=0) F.text="Game Over!";
-      if (G.lives>0 && done>=20){ F.c.picTrophie.visible=true; F.text="WHOOOOOOOO!!! NICE!!!!"; }
-      F.c.txtName.focus(); },
+      if (G.lives>0 && done>=20){ F.c.picTrophie.visible=true; F.text="WHOOOOOOOO!!! NICE!!!!"; } },
     "picNextLevel.click":function(){
       if (F.c.lblSeeScore.text==="See Score!!"){ var t=F.c.txtName.text; G.playerName = (t===""||t===" ") ? "Anonymous" : t; G.go("frmFinalScore"); }
       else G.msgbox("Please enter a name that does not contain\r\n2 consecutive spaces.","Five Second Frenzie","OK","info"); }
-  }, tick:{ TimerCheckName:function(){ if (F.c.txtName.text.indexOf("  ")===-1){ F.c.txtName.backColor="#000000"; if (F.c.lblSeeScore.text!=="See Score!!") F.c.lblSeeScore.text="See Score!!"; } else { F.c.txtName.backColor="#FF0000"; if (F.c.lblSeeScore.text!=="Not Acceptable!") F.c.lblSeeScore.text="Not Acceptable!"; } } } };
+  }, tick:{ TimerCheckName:function(){ if (F.c.txtName.text.indexOf("  ")===-1){ F.c.txtName.backColor="#000000"; if (F.c.lblSeeScore.text!=="See Score!!") F.c.lblSeeScore.text="See Score!!"; } else { F.c.txtName.backColor="#FF0000"; if (F.c.lblSeeScore.text!=="Not Acceptable!") F.c.lblSeeScore.text="Not Acceptable!"; } } },
+  focusOnShow:function(){ if (G.focusNameEntry) G.focusNameEntry(F.c.txtName.e); } };
 };
 /* ============ Final Score ============ */
 L.frmFinalScore = function(F){ var G=G_(); var rank=0;
@@ -165,8 +165,8 @@ L.frmLevel0003 = function(F){ var G=G_(); var c=F.c;
     "form.mouseenter":function(){ if (F.t.TimerTimeLeft.enabled){ F.show(covers); F.hide(shapes); } } };
   covers.forEach(function(cv,i){ on[cv+".mouseenter"]=function(){ c[cv].visible=false; c[shapes[i]].visible=true; }; });
   var tick=std(F,3,{stopShowTime:true, timeout:function(){ F.hide(shapes.concat(covers).concat(["picNextLevel"])); }, gameOver:function(){ F.hide(shapes.concat(covers).concat(["picNextLevel"])); }});
-  return {on:on,tick:tick, syncTools:function(on){
-    if (on && G.touchUI()) G.mountDragTool(F,"cursor",{lift:30});
+  return {toolHover:true, on:on,tick:tick, syncTools:function(on){
+    if (on && G.touchUI()) G.mountDragTool(F,"cursor",{lift:30, grab:120});
     else G.clearDragTool(F);
   }};
 };
@@ -179,10 +179,19 @@ L.frmLevel0004 = function(F){ var G=G_(); var c=F.c;
     "form.load":load(F),
     "form.mouseenter":function(){ if (F.t.TimerTimeLeft.enabled){ c.lblGo.text="Fail. You touched the blue!!"; F.backColor="#FF0000"; c.picNextLevel.visible=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerScore.enabled=false; F.strike(); } },
     "btnStart.click":function(){ c.lblTime.visible=true; c.lblBlankBlack.visible=false; c.btnStart.backColor="#FF0000"; c.btnStart.text="Don't touch Blue!"; F.t.TimerTimeLeft.enabled=true; F.t.TimerScore.enabled=true;
-      if (G.touchUI()) G.mountDragTool(F,"cursor",{x:68, y:48, lift:14}); },
+      if (G.refreshKeys) G.refreshKeys(); },
     "picNextLevel.click":nextLevel(F,4),
     "Label6.mouseenter":function(){ c.lblGo.text="Nice!"; F.backColor="#32CD32"; c.lblTime.foreColor="#808080"; F.t.TimerTimeLeft.enabled=false; F.t.TimerShowTime.enabled=false; F.t.TimerScore.enabled=false; c.picNextLevel.visible=true; }
-  }, tick:tick };
+  }, tick:tick, toolHover:true, syncTools:function(show){
+    var maze=F.t.TimerTimeLeft && F.t.TimerTimeLeft.enabled;
+    if (show && maze && !F._dragTool){
+      // Label7 is the black Start shaft: x 52–97, y 10–114. The 32×32 cursor
+      // is drawn at (tipX-3, tipY-2), so tip (62, 52) puts the whole glyph at
+      // (59, 50)–(91, 82): inside the shaft, and below the Begin button (y 33).
+      // grab is an invisible pad; tipOnly collision uses only the arrow tip.
+      G.mountDragTool(F,"cursor",{x:62, y:52, tipOnly:true, grab:168, prime:true});
+    } else if (!show || !maze) G.clearDragTool(F);
+  } };
 };
 /* ============ Level 5: color strobe memory ============ */
 L.frmLevel0005 = function(F){ var G=G_(); var c=F.c; F.vars.sc=0; F.vars.sd=3;
@@ -203,8 +212,8 @@ L.frmLevel0005 = function(F){ var G=G_(); var c=F.c; F.vars.sc=0; F.vars.sd=3;
     "btnOption1.click":wrongOpt, "btnOption3.click":wrongOpt, "btnOption4.click":wrongOpt,
     "picNextLevel.click":nextLevel(F,5), "form.mouseenter":reCover, "lblInstructions.mouseenter":reCover };
   [1,2,3,4].forEach(function(i){ on["btnWrong"+i+".mouseenter"]=function(){ c["btnWrong"+i].visible=false; }; });
-  return {on:on,tick:tick, syncTools:function(on){
-    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36});
+  return {toolHover:true, on:on,tick:tick, syncTools:function(on){
+    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:120});
     else G.clearDragTool(F);
   }};
 };
@@ -229,7 +238,10 @@ L.frmLevel0007 = function(F){ var G=G_(); var c=F.c; var all=[]; for (var i=1;i<
     "btn8.click":function(){ c.lblQuick.text="Shoop da Wooop!"; c.lblTime.foreColor="#808080"; c.picNextLevel.visible=true; c.btn8.visible=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerShowTime.enabled=false; F.t.TimerScore.enabled=false; F.setEnabled(all.filter(function(n){return n!=="btn8";}),false); },
     "picNextLevel.click":nextLevel(F,7) };
   all.forEach(function(n){ if (n!=="btn8") on[n+".click"]=function(){ if (n==="btn2"||n==="btn4"||n==="btn17") F.vars.redColor=false; wrong(); }; });
-  return {on:on,tick:tick};
+  return {toolHover:true, on:on,tick:tick, syncTools:function(show){
+    if (show && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:120});
+    else G.clearDragTool(F);
+  }};
 };
 /* ============ Level 8: the tiny "9" ============ */
 L.frmLevel0008 = function(F){ var G=G_(); var c=F.c; F.vars.until=2;
@@ -342,8 +354,8 @@ L.frmLevel0012 = function(F){ var G=G_(); var c=F.c;
     "lblClick.mouseenter":function(){ c.lblClick.visible=false; c.lbl8L.visible=true; },
     "lbl8L.dblclick":function(){ c.lblQuick.text="Snazzy!"; c.picNextLevel.visible=true; c.lblTime.foreColor="#808080"; F.t.TimerShowTime.enabled=false; F.t.TimerTimeLeft.enabled=false; F.t.TimerScore.enabled=false; c.lbl8L.visible=true; } };
   Object.keys(bands).forEach(function(b){ on[b+".mouseenter"]=function(){ F.show(L_(bands[b][0])); if (F.t.TimerTimeLeft.enabled) F.hide(L_(bands[b][1])); }; });
-  return {on:on,tick:tick, syncTools:function(on){
-    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36});
+  return {toolHover:true, on:on,tick:tick, syncTools:function(on){
+    if (on && G.touchUI()) G.mountDragTool(F,"wand",{lift:36, grab:120});
     else G.clearDragTool(F);
   }};
 };
