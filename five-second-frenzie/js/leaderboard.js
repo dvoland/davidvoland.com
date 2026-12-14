@@ -7,7 +7,8 @@
       scoreboard panel drawn inside the existing high-score group box (the old Name/Score labels and
       list box are hidden; the group box frame and caption stay). World | Local tabs, World first,
       top 5 rows (rank, name, time, date) and a "More" button.
-    - "More": full-screen SCOREBOARD pop-up, World / Local, sort by time or by date, scrollable.
+    - "More": full leaderboard pop-up in a standard game window (title bar, border, red X),
+      World / Local, sort by time or by date, scrollable.
     - Local runs: localStorage "fiveSecondFrenzie.localRuns" = JSON [{name, score, date}], one entry
       per finished game. The original "fiveSecondFrenzie.topScores" key is still written by the game
       (unchanged) but no longer shown. Real runs found in that old key are imported once (date unknown).
@@ -199,13 +200,12 @@
       /* full-list overlay */
       "." + P + "overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;" +
         "background:rgba(0,0,0,.6);padding:12px;box-sizing:border-box}" +
-      "." + P + "box{width:min(460px,100%);max-height:92vh;display:flex;flex-direction:column;background:#000;color:" + G1 + ";" +
-        "border:3px solid " + G1 + ";box-shadow:0 0 18px rgba(51,255,102,.45);font:16px/1.4 " + mono + ";" +
-        "padding:12px;box-sizing:border-box;-webkit-user-select:none;user-select:none}" +
-      "." + P + "head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px dashed " + G1 + ";padding-bottom:6px}" +
-      "." + P + "title{font-weight:bold;letter-spacing:2px;font-size:20px}" +
-      "." + P + "close{min-width:44px;min-height:44px;font:bold 20px " + mono + ";color:" + G1 + ";background:#000;" +
-        "border:2px solid " + G1 + ";cursor:pointer;touch-action:manipulation}" +
+      /* window chrome: the box reuses the game's own .win.dialog / .titlebar / .tclose / .client classes */
+      "." + P + "win{width:460px;max-width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;" +
+        "-webkit-user-select:none;user-select:none}" +
+      "." + P + "win .titlebar{flex:none}" +
+      "." + P + "body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#000;color:" + G1 + ";" +
+        "font:16px/1.4 " + mono + ";padding:10px;box-sizing:border-box}" +
       "." + P + "tabs{display:flex;gap:8px;margin:10px 0 6px}" +
       "." + P + "tab{flex:1;min-height:44px;font:bold 16px " + mono + ";color:" + G1 + ";background:#000;" +
         "border:2px solid " + G2 + ";cursor:pointer;touch-action:manipulation}" +
@@ -271,14 +271,19 @@
     var ov = el("div", P + "overlay");
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
-    ov.setAttribute("aria-label", "Scoreboard");
-    var box = el("div", P + "box");
-    var head = el("div", P + "head");
-    var title = el("div", P + "title", "SCOREBOARD");
-    title.appendChild(el("span", P + "cursor"));
-    var close = btn(P + "close", "\u00D7", hide);
-    close.setAttribute("aria-label", "Close scoreboard");
-    head.appendChild(title); head.appendChild(close);
+    ov.setAttribute("aria-label", "Full Leaderboard");
+    // Same window chrome as the game's own windows/dialogs (engine.js Form.mount): .win.dialog,
+    // blue .titlebar with the game icon and title, and the red .tclose X.
+    var box = el("div", "win dialog " + P + "win");
+    var tb = el("div", "titlebar");
+    var ic = el("img", "ticon"); ic.src = "assets/icon.ico"; ic.alt = "";
+    var title = el("span", "ttext", "Full Leaderboard");
+    var close = btn("tclose", "\u2715", hide);
+    close.title = "Close";
+    close.setAttribute("aria-label", "Close full leaderboard");
+    tb.appendChild(ic); tb.appendChild(title); tb.appendChild(close);
+    var body = el("div", "client " + P + "body");
+    box.appendChild(tb); box.appendChild(body);
 
     var tabs = el("div", P + "tabs");
     var tWorld = btn(P + "tab", "WORLD", function () { ovSource = "world"; paintOverlay(); });
@@ -296,7 +301,7 @@
 
     var note = el("div", P + "note", "");
     var list = el("div", P + "list");
-    [head, tabs, sortRow, note, list].forEach(function (x) { box.appendChild(x); });
+    [tabs, sortRow, note, list].forEach(function (x) { body.appendChild(x); });
     ov.appendChild(box);
     ov.addEventListener("click", function (e) { if (e.target === ov) hide(); });
     ov._ = { tWorld: tWorld, tLocal: tLocal, sTime: sTime, sDate: sDate, sortHint: sortHint, note: note, list: list, close: close };
@@ -357,11 +362,41 @@
       overlay = buildOverlay();
       lastFocus = document.activeElement;
       document.body.appendChild(overlay);
+      bindFit();
       window.addEventListener("keydown", onKey, true); // before the game's own key handling
     }
     paintOverlay();
+    fitOverlay();
     overlay._.close.focus();
   }
+  // Draw the pop-up at the same zoom as the game windows behind it (dialogs are scaled up to
+  // 1.6x), so its title bar, border and red X come out the same size. Never below 1x, and never
+  // so big that the window would not fit the screen.
+  function fitOverlay() {
+    if (!overlay) return;
+    var win = overlay.firstChild, vv = global.visualViewport;
+    var vw = vv ? vv.width : global.innerWidth, vh = vv ? vv.height : global.innerHeight;
+    win.style.transform = ""; win.style.width = ""; win.style.maxHeight = "";
+    var want = 1, scaled = document.querySelector(".dlg-overlay .win, .stage-wrap .win");
+    if (scaled) { var m = /scale\(([\d.]+)\)/.exec(scaled.style.transform || ""); if (m) want = parseFloat(m[1]) || 1; }
+    want = Math.max(1, Math.min(1.6, want));
+    var natW = win.offsetWidth || 460;
+    var s = Math.min(want, (vw - 24) / natW);
+    if (s > 1.001) {
+      win.style.width = Math.min(460, (vw - 24) / s) + "px";
+      win.style.maxHeight = ((vh - 24) / s) + "px";
+      win.style.transform = "scale(" + s + ")";
+      win.style.transformOrigin = "center center";
+    }
+  }
+  var fitBound = false;
+  function bindFit() {
+    if (fitBound) return;
+    fitBound = true;
+    global.addEventListener("resize", fitOverlay);
+    if (global.visualViewport) global.visualViewport.addEventListener("resize", fitOverlay);
+  }
+
   function hide() {
     if (!overlay) return;
     window.removeEventListener("keydown", onKey, true);
