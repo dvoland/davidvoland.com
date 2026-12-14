@@ -25,7 +25,7 @@
 (function (global) {
   "use strict";
 
-  var WORKER_URL = "https://YOUR-WORKER.workers.dev"; // placeholder: paste the deployed Worker URL here
+  var WORKER_URL = "https://five-second-frenzie-scores.davidvoland.workers.dev";
   var OLD_KEY = "fiveSecondFrenzie.topScores";          // original game key (still written by logic.js)
   var RUNS_KEY = "fiveSecondFrenzie.localRuns";          // new: every finished game in this browser
   var MIGRATED_KEY = "fiveSecondFrenzie.localRunsMigrated";
