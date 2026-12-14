@@ -376,7 +376,7 @@
     if (!overlay) return;
     var win = overlay.firstChild, vv = global.visualViewport;
     var vw = vv ? vv.width : global.innerWidth, vh = vv ? vv.height : global.innerHeight;
-    win.style.transform = ""; win.style.width = ""; win.style.maxHeight = "";
+    win.style.zoom = ""; win.style.width = ""; win.style.maxHeight = "";
     var want = 1, scaled = document.querySelector(".dlg-overlay .win, .stage-wrap .win");
     if (scaled) { var m = /scale\(([\d.]+)\)/.exec(scaled.style.transform || ""); if (m) want = parseFloat(m[1]) || 1; }
     want = Math.max(1, Math.min(1.6, want));
@@ -385,8 +385,9 @@
     if (s > 1.001) {
       win.style.width = Math.min(460, (vw - 24) / s) + "px";
       win.style.maxHeight = ((vh - 24) / s) + "px";
-      win.style.transform = "scale(" + s + ")";
-      win.style.transformOrigin = "center center";
+      // zoom, not transform: a transform on .win makes Chrome paint its drop shadow as a hard
+      // dark rectangle.
+      win.style.zoom = String(s);
     }
   }
   var fitBound = false;
