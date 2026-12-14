@@ -83,3 +83,5 @@ button,.mb-btn,.tclose{-webkit-appearance:none;appearance:none}
 .ptr-tool.dragging .ptr-grab{cursor:grabbing}
 .closed{color:#fff;text-align:center;padding:60px 20px;font:16px 'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;gap:14px;align-items:center;width:min(520px,94vw)}
 .closed-title{font-size:22px;font-weight:bold}
+/* About dialog: keep each line on one line (labels are fixed-height boxes; wrapped text was clipped). Scoped to the five frmAbout labels. */
+.ctl[data-name="lblInfo1"],.ctl[data-name="lblInfo1andHalf"],.ctl[data-name="lblInfo2"],.ctl[data-name="lblInfo3"],.ctl[data-name="lblInfo4"]{white-space:nowrap;word-break:normal}

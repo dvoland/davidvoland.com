@@ -771,7 +771,9 @@ function go(name){
   document.title = "Five Second FrenziE";
   F.startTimers();
   F.fire("form.load");
-  refreshKeybar(); fit();
+  refreshKeybar();
+  try { if (window.Leaderboard) Leaderboard.onScreen(name); } catch(e){} // footer under the window (title label / game-over strip); sets G.belowH before fit()
+  fit();
   if (F.L && F.L.focusOnShow) F.L.focusOnShow();
   return F;
 }
@@ -810,6 +812,7 @@ function exitApp(){
   var b=el("button","mb-btn",d); b.textContent="Start the game again"; b.onclick=function(){ G.resetGame(); G.levelSelectVisible=false; go("frmTitlePage"); };
   G.scale=1; stageWrap.style.transform=""; stageWrap.style.width=""; stageWrap.style.height="";
   updateOskButton();
+  try { if (window.Leaderboard) Leaderboard.onScreen(""); } catch(e){}
   if (rcToggle) rcToggle.style.display="none";
 }
 G.go=go; G.showDialog=showDialog; G.closeDialog=closeDialog; G.exitApp=exitApp;
@@ -828,7 +831,7 @@ function fit(){
   var dockH=(dock && dock.style.display!=="none") ? dock.offsetHeight : 0;
   var gaps=gap+(kbVisible?gap:0);
   var availW=Math.max(80, app.clientWidth-padX);
-  var availH=Math.max(80, app.clientHeight-padY-kb-dockH-gaps-4);
+  var availH=Math.max(80, app.clientHeight-padY-kb-dockH-gaps-4-(G.belowH||0)); // G.belowH: space the scoreboard footer takes under the window
   var sc=Math.min(availW/fw, availH/fh); sc=Math.min(sc, 2.2); sc=Math.max(sc,0.3);
   if (F.sizable) sc=Math.min(sc, availW/(Math.max(fw,620)));
   G.scale=sc; stageWrap.style.width=(fw*sc)+"px"; stageWrap.style.height=(fh*sc)+"px";

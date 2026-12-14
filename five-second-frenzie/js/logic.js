@@ -102,6 +102,7 @@ L.frmFinalScore = function(F){ var G=G_(); var rank=0;
       var old=G.parseScores(G.readScoresText()), me={name:G.playerName, score:total, scoreText:totalTxt}, list=old.slice();
       for (var k=0;k<5;k++){ if (total<=old[k].score && (k===0 || total>old[k-1].score)){ list=old.slice(0,k).concat([me]).concat(old.slice(k,4)); rank=k+1; break; } }
       G.writeScoresText(G.scoresToText(list));
+      try { if (window.Leaderboard) Leaderboard.onGameOver(G.playerName, total); } catch(e){} // World submit (no-op until the Worker URL is set)
       var items=[]; list.forEach(function(s,i){ items.push(s.name); items.push(s.scoreText+" Seconds"); if(i<4) items.push("-----------------------"); });
       F.c.lstHighScores.setItems(items); },
     "btnQuit.click":function(){ G.exitApp(); },
