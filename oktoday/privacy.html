@@ -33,7 +33,7 @@
     <div class="wrap prose">
       <p class="kicker">OK Today</p>
       <h1>Privacy</h1>
-      <p>OK Today does not have accounts, ads, tracking, or analytics, and David Voland does not operate a server that receives your family’s check-ins.</p>
+      <p>OK Today does not have accounts, ads, tracking, or analytics, and David Voland does not operate a server that receives your family’s check-ins. The one server David does run only sends updates to the Lock Screen, and it gets codes and times, not check-ins (see <a href="#lock-screen-updates">Lock Screen updates</a>).</p>
 
       <h2>What the app stores</h2>
       <p>OK Today stores the information you and your family enter so the app can work:</p>
@@ -52,6 +52,26 @@
 
       <h2>Notifications</h2>
       <p>If you allow notifications, OK Today can remind someone it’s time to check in, and can alert the family when a check-in is missed or someone asks for help. Delivery uses Apple’s notification service. The developer does not see these alerts.</p>
+      <p id="lock-screen-updates-note">Updates to the Lock Screen Live Activity and widgets are sent by a small server David runs. See <a href="#lock-screen-updates">Lock Screen updates</a> below.</p>
+
+      <h2 id="lock-screen-updates">Lock Screen updates</h2>
+      <p>To keep the Lock Screen Live Activity and widgets up to date while the app is closed, and to let a caregiver’s “Ask for an update” reach the Lock Screen right away, OK Today uses a small server that David runs on Cloudflare (a hosting service). The server receives codes and times only. It never receives names, item titles, moods, answers, or phone numbers.</p>
+      <p>The phone of the person being checked on sends the server:</p>
+      <ul>
+        <li>A random ID and a random secret made on that device for this purpose. They are not tied to an Apple ID, a name, or any other account. The server keeps only a scrambled (hashed) copy of the secret.</li>
+        <li>Apple’s push tokens for the Live Activity and, on iOS 26, the widgets, so the server can send updates to that device, and when the current Live Activity started. It also notes whether the app is a test build or an App Store build.</li>
+        <li>When check-ins, list items, and mood reminders are due, when they become pressing, and when that day ends, including night hours. Each item is identified only by a short code, not its name.</li>
+        <li>The time of the most recent status update sent, so the server knows a caregiver’s request has been answered.</li>
+        <li>A scrambled code for each family circle, which lets caregivers in that circle send an “Ask for an update.”</li>
+      </ul>
+      <p>When a caregiver taps “Ask for an update,” their phone sends the circle’s code, a short code for that caregiver (not their name), whether it’s a repeated “burst” request, and how many requests are waiting. The updates the server sends back through Apple also use codes. The phone turns those codes into words using names and titles it already has. When the server starts a new Live Activity, the alert text is generic, such as “Time to check in.”</p>
+      <p>The server keeps this information only as long as it is needed:</p>
+      <ul>
+        <li>It is deleted when the person turns off “Show today on the Lock Screen,” or when they are no longer being checked on in a circle.</li>
+        <li>It is also deleted if the phone hasn’t sent an update to the server for 14 days, for example after the app is deleted.</li>
+        <li>To limit how often one circle can ask, the server briefly keeps the time of each circle’s last request. They are removed once they are more than an hour old, the next time any caregiver sends a request.</li>
+      </ul>
+      <p>The server uses this information only to update the Lock Screen and widgets. It is not linked to anyone’s identity, is not used for tracking or advertising, and is not sold or shared.</p>
 
       <h2>What this app does not do</h2>
       <ul>
@@ -69,7 +89,7 @@
 
       <h2>Contact</h2>
       <p>Questions about this policy: <a href="mailto:davidvoland.developer@gmail.com?subject=OK%20Today%20privacy">davidvoland.developer@gmail.com</a>.</p>
-      <p class="updated">Updated November 29, 2026.</p>
+      <p class="updated">Updated December 13, 2026.</p>
     </div>
   </main>
 
