@@ -772,13 +772,15 @@ function go(name){
   F.startTimers();
   F.fire("form.load");
   refreshKeybar();
-  try { if (window.Leaderboard) Leaderboard.onScreen(name); } catch(e){} // footer under the window (title label / game-over strip); sets G.belowH before fit()
+  try { if (window.Leaderboard) Leaderboard.onScreen(name, F); } catch(e){} // title-screen line under the window (sets G.belowH before fit()) and the game-over scoreboard panel
   fit();
   if (F.L && F.L.focusOnShow) F.L.focusOnShow();
   return F;
 }
 function showDialog(name){
-  var F=new Form(name,{dialog:true}); dialogStack.push(F); modalCount; var ov=el("div","dlg-overlay",modalLayer); F.overlay=ov; ov.appendChild(F.mount()); F.startTimers(); F.fire("form.load"); fitDialog(F); return F;
+  var F=new Form(name,{dialog:true}); dialogStack.push(F); modalCount; var ov=el("div","dlg-overlay",modalLayer); F.overlay=ov; ov.appendChild(F.mount()); F.startTimers(); F.fire("form.load");
+  try { if (window.Leaderboard) Leaderboard.onDialog(name, F); } catch(e){} // retro scoreboard panel in the High Scores dialog
+  fitDialog(F); return F;
 }
 function closeDialog(F){ var i=dialogStack.indexOf(F); if (i>=0) dialogStack.splice(i,1); F.close(); if (F.overlay && F.overlay.parentNode) F.overlay.parentNode.removeChild(F.overlay); }
 function viewportBox(){

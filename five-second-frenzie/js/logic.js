@@ -57,13 +57,14 @@ L.frmTopScores = function(F){ var G=G_();
   function display(list){ var items=[]; list.forEach(function(s,i){ items.push(s.name); items.push(s.scoreText+" Seconds"); if (i<4) items.push("-----------------------"); }); F.c.lstHighScores.setItems(items); }
   function buildMenu(){
     var bar=F.c.MenuStrip1.e; bar.innerHTML=""; var opt=document.createElement("span"); opt.className="menu-item"+(G.clearHS?"":" disabled"); opt.textContent="Options"; bar.appendChild(opt);
-    var dd=document.createElement("div"); dd.className="menu-dd"; dd.style.display="none"; var it=document.createElement("div"); it.className="menu-dd-item"; it.textContent="Clear High Scores"; dd.appendChild(it); bar.appendChild(dd);
+    var dd=document.createElement("div"); dd.className="menu-dd"; dd.style.display="none"; var it=document.createElement("div"); it.className="menu-dd-item"; it.textContent="Clear Local Scores"; dd.appendChild(it); bar.appendChild(dd);
     opt.addEventListener("pointerdown",function(e){ e.stopPropagation(); if (!G.clearHS) return; dd.style.display = dd.style.display==="none"?"block":"none"; });
     it.addEventListener("pointerdown",async function(e){ e.stopPropagation(); dd.style.display="none";
       var r1=await G.msgbox("Are you sure you want erase all top scores... forever?","You sure?","YesNo","question"); if (r1!=="Yes") return;
       var r2=await G.msgbox("You positive?","Really?","YesNo","question"); if (r2!=="Yes") return;
-      if (G.readScoresText()===G.HS_DEFAULT) await G.msgbox("The scores shown are already the game's default scores!","Five Second Frenzie - Top Scores","OK","info");
-      else { G.writeScoresText(G.HS_DEFAULT); display(G.parseScores(G.HS_DEFAULT)); G.clearHS=false; buildMenu(); await G.msgbox("Top scores are now set to the game's default top scores.","Five Second Frenzie - Top Scores","OK","info"); } });
+      var LB=window.Leaderboard, hasLocal=!!(LB && LB.hasLocal());
+      if (G.readScoresText()===G.HS_DEFAULT && !hasLocal) await G.msgbox("There are no local scores to clear!","Five Second Frenzie - Top Scores","OK","info");
+      else { G.writeScoresText(G.HS_DEFAULT); if (LB){ LB.clearLocal(); LB.refresh(); } display(G.parseScores(G.HS_DEFAULT)); G.clearHS=false; buildMenu(); await G.msgbox("Your local scores have been cleared.","Five Second Frenzie - Top Scores","OK","info"); } });
   }
   return { on:{
     "form.load":function(){ var c=F.c.MenuStrip1; c.e.classList.add("menustrip"); buildMenu(); display(G.parseScores(G.readScoresText())); },
@@ -102,7 +103,7 @@ L.frmFinalScore = function(F){ var G=G_(); var rank=0;
       var old=G.parseScores(G.readScoresText()), me={name:G.playerName, score:total, scoreText:totalTxt}, list=old.slice();
       for (var k=0;k<5;k++){ if (total<=old[k].score && (k===0 || total>old[k-1].score)){ list=old.slice(0,k).concat([me]).concat(old.slice(k,4)); rank=k+1; break; } }
       G.writeScoresText(G.scoresToText(list));
-      try { if (window.Leaderboard) Leaderboard.onGameOver(G.playerName, total); } catch(e){} // World submit (no-op until the Worker URL is set)
+      try { if (window.Leaderboard) Leaderboard.onGameOver(G.playerName, total); } catch(e){} // adds this run to Local scores, then World submit (no-op until the Worker URL is set)
       var items=[]; list.forEach(function(s,i){ items.push(s.name); items.push(s.scoreText+" Seconds"); if(i<4) items.push("-----------------------"); });
       F.c.lstHighScores.setItems(items); },
     "btnQuit.click":function(){ G.exitApp(); },

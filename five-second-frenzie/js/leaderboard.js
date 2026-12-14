@@ -1,48 +1,51 @@
 /*
-  Five Second FrenziE - scoreboard module (no dependencies). Exposes window.Leaderboard.
+  Five Second FrenziE - retro scoreboard (no dependencies). Exposes window.Leaderboard.
 
   What it does
-    - Title screen: a small "Built in 2011" label under the game window.
-    - Game-over screen (frmFinalScore): a World top-5 strip under the window with a "More" button
-      that opens the full SCOREBOARD pop-up (Local / World toggle).
-    - Sends the finished game's score to the World board (once per game), after the game's own local save.
+    - Title screen: a small "(c) 2011 David Voland - Remastered 2026" line under the game window.
+    - High Scores dialog (frmTopScores) and Final Score screen (frmFinalScore): a retro black/green
+      scoreboard panel drawn inside the existing high-score group box (the old Name/Score labels and
+      list box are hidden; the group box frame and caption stay). World | Local tabs, World first,
+      top 5 rows (rank, name, time, date) and a "More" button.
+    - "More": full-screen SCOREBOARD pop-up, World / Local, sort by time or by date, scrollable.
+    - Local runs: localStorage "fiveSecondFrenzie.localRuns" = JSON [{name, score, date}], one entry
+      per finished game. The original "fiveSecondFrenzie.topScores" key is still written by the game
+      (unchanged) but no longer shown. Real runs found in that old key are imported once (date unknown).
+    - World: sends each finished game to the Worker, once, right after the local save.
 
-  The game calls three hooks (all wrapped so a failure here can never break the game):
-    Leaderboard.onScreen(formName)      from engine.js go() and exitApp()
-    Leaderboard.onGameOver(name, score) from logic.js frmFinalScore, right after the local save
+  Hooks called by the game (all wrapped in try/catch there):
+    Leaderboard.onScreen(formName, form)   engine.js go() / exitApp()
+    Leaderboard.onDialog(formName, form)   engine.js showDialog()
+    Leaderboard.onGameOver(name, score)    logic.js frmFinalScore, right after the local save
 
-  While WORKER_URL is still the placeholder, NOTHING touches the network:
-  the World view shows "World scoreboard coming soon" with the original 2011 scores.
-
-  Local scores: the game's existing localStorage entry
-    key   "fiveSecondFrenzie.topScores"
-    value "David  67.8  Rob  102.1  Andrew  287.6  Kabba  603.9  Piron  806.5"
-  Scores are seconds. LOWER is better.
+  While WORKER_URL is still the placeholder, NOTHING touches the network: World shows the 2011 seed
+  with a small "coming soon" note. Scores are seconds; LOWER is better.
 */
 (function (global) {
   "use strict";
 
   var WORKER_URL = "https://YOUR-WORKER.workers.dev"; // placeholder: paste the deployed Worker URL here
-  var LOCAL_KEY = "fiveSecondFrenzie.topScores";
-  var LOCAL_DEFAULT = "David  67.8  Rob  102.1  Andrew  287.6  Kabba  603.9  Piron  806.5";
-  var FULL_LIMIT = 50;
+  var OLD_KEY = "fiveSecondFrenzie.topScores";          // original game key (still written by logic.js)
+  var RUNS_KEY = "fiveSecondFrenzie.localRuns";          // new: every finished game in this browser
+  var MIGRATED_KEY = "fiveSecondFrenzie.localRunsMigrated";
+  var OLD_DEFAULT = "David  67.8  Rob  102.1  Andrew  287.6  Kabba  603.9  Piron  806.5";
+  var FULL_LIMIT = 100, RUNS_CAP = 500;
   var NAME_MIN = 1, NAME_MAX = 14;
   var P = "fsflb-"; // class prefix so these styles never clash with css/style.css
 
-  /* The game's original built-in scores from the 2011 Visual Basic score file (G.HS_DEFAULT),
-     each given a fixed date in 2011. Shown in the World view until the Worker is connected.
-     The Worker draft seeds its empty "top" key with these same five entries. */
+  /* World seed: the game's original 2011 scores with full names, each with a fixed 2011 date.
+     Must match SEED_SCORES in the Worker (planning folder). */
   var SEED = [
-    { name: "David",  score: 67.8,  timestamp: "2011-06-06T03:43:48.221Z" },
-    { name: "Rob",    score: 102.1, timestamp: "2011-05-03T04:27:10.447Z" },
-    { name: "Andrew", score: 287.6, timestamp: "2011-01-22T13:36:19.306Z" },
-    { name: "Kabba",  score: 603.9, timestamp: "2011-02-09T01:15:48.741Z" },
-    { name: "Piron",  score: 806.5, timestamp: "2011-05-15T01:30:31.836Z" }
+    { name: "David Voland", score: 67.8,  timestamp: "2011-06-06T03:43:48.221Z" },
+    { name: "Rob Mohr",     score: 102.1, timestamp: "2011-05-03T04:27:10.447Z" },
+    { name: "Andrew Hutch", score: 287.6, timestamp: "2011-01-22T13:36:19.306Z" },
+    { name: "Kaba",         score: 603.9, timestamp: "2011-02-09T01:15:48.741Z" },
+    { name: "Piron",        score: 806.5, timestamp: "2011-05-15T01:30:31.836Z" }
   ];
 
   /* ---------- name check (same rules as the Worker; the Worker is the real gatekeeper) ---------- */
   var NAME_CHARS = /^[A-Za-z0-9 ._\-!]+$/;
-  var BAD_WORDS = ["fuck", "shit", "bitch", "cunt", "asshole", "dick", "nigg", "fag"]; // placeholder list; extend with the Worker's
+  var BAD_WORDS = ["fuck", "shit", "bitch", "cunt", "asshole", "dick", "nigg", "fag"]; // placeholder list; keep in step with the Worker
   var LEET = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i", "|": "l" };
   function validateName(name) {
     if (typeof name !== "string") return "name must be text";
@@ -55,47 +58,96 @@
     return null;
   }
 
-  /* ---------- local scores (same tokenizer as G.parseScores in engine.js) ---------- */
-  function parseLocalText(text) {
-    var items = [], line = "", sc = 0;
-    for (var i = 0; i < text.length; i++) {
-      var ch = text[i];
-      line += ch;
-      if (ch === " ") { if (sc === 1) { items.push(line); line = ""; } sc++; } else sc = 0;
-    }
-    items.push(line);
-    var out = [];
-    for (var k = 0; k < 5; k++) {
-      out.push({
-        name: (items[k * 2] || "").replace(/\s+$/, ""),
-        score: parseFloat(items[k * 2 + 1]) || 0,
-        scoreText: (items[k * 2 + 1] || "0").trim()
-      });
-    }
-    return out;
-  }
-  function readLocal() {
-    var text = null;
-    try {
-      if (global.G && typeof global.G.readScoresText === "function") text = global.G.readScoresText();
-      else text = global.localStorage.getItem(LOCAL_KEY);
-    } catch (e) { text = null; }
-    return parseLocalText(text || LOCAL_DEFAULT);
-  }
-
-  /* ---------- world scores ---------- */
-  function configured() { return !!WORKER_URL && WORKER_URL.indexOf("YOUR-WORKER") === -1; }
-
+  /* ---------- formatting ---------- */
   function formatScore(n) {
     var v = Number(n);
     if (!isFinite(v)) return "-";
     return (Math.round(v * 10) / 10).toFixed(1);
   }
+  function shortDate(ts) {               // 6/6/11 (UTC, same on every device); "—" when unknown
+    if (!ts) return "\u2014";
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return "\u2014";
+    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "/" + String(d.getUTCFullYear()).slice(-2);
+  }
   function normalizeRows(list) {
     return list.map(function (s) {
-      return { name: String(s.name == null ? "" : s.name), score: Number(s.score), scoreText: formatScore(s.score), timestamp: s.timestamp };
+      return { name: String(s.name == null ? "" : s.name), score: Number(s.score), scoreText: formatScore(s.score),
+        date: s.date || s.timestamp || null };
     });
   }
+  function sortRows(rows, mode) {
+    var r = rows.slice();
+    function t(x) { var v = x.date ? new Date(x.date).getTime() : NaN; return isNaN(v) ? -Infinity : v; }
+    if (mode === "date") r.sort(function (a, b) { return (t(b) - t(a)) || (a.score - b.score); });
+    else r.sort(function (a, b) { return (a.score - b.score) || (t(b) - t(a)); });
+    return r;
+  }
+
+  /* ---------- local runs ---------- */
+  function lsGet(k) { try { return global.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { global.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  var memRuns = null; // fallback when localStorage is blocked
+
+  function readRuns() {
+    var raw = lsGet(RUNS_KEY), arr = null;
+    if (raw) { try { arr = JSON.parse(raw); } catch (e) { arr = null; } }
+    if (!Array.isArray(arr)) arr = memRuns || [];
+    return arr.filter(function (r) { return r && typeof r.name === "string" && isFinite(Number(r.score)); });
+  }
+  function writeRuns(arr) {
+    if (arr.length > RUNS_CAP) arr = sortRows(normalizeRows(arr), "time").slice(0, RUNS_CAP).map(function (r) { return { name: r.name, score: r.score, date: r.date }; });
+    memRuns = arr;
+    lsSet(RUNS_KEY, JSON.stringify(arr));
+  }
+  function addRun(name, score) {
+    var n = Number(score);
+    if (!isFinite(n)) return;
+    var runs = readRuns();
+    runs.push({ name: String(name == null ? "" : name).replace(/\s+$/, "") || "Anonymous", score: Math.round(n * 10) / 10, date: new Date().toISOString() });
+    writeRuns(runs);
+  }
+  function hasLocal() { return readRuns().length > 0; }
+  function clearLocal() { memRuns = []; lsSet(RUNS_KEY, "[]"); }
+
+  // Same tokenizer as G.parseScores in engine.js (old two-space text format).
+  function parseOldText(text) {
+    var items = [], line = "", sc = 0;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i]; line += ch;
+      if (ch === " ") { if (sc === 1) { items.push(line); line = ""; } sc++; } else sc = 0;
+    }
+    items.push(line);
+    var out = [];
+    for (var k = 0; k < 5; k++) out.push({ name: (items[k * 2] || "").replace(/\s+$/, ""), scoreText: (items[k * 2 + 1] || "").trim() });
+    return out;
+  }
+  // One time: copy real runs from the old top-5 key (anything that is not one of the five
+  // built-in 2011 defaults) into localRuns with an unknown date.
+  function migrateOnce() {
+    if (lsGet(MIGRATED_KEY)) return;
+    var old = lsGet(OLD_KEY);
+    if (old && old !== OLD_DEFAULT) {
+      var defaults = {};
+      parseOldText(OLD_DEFAULT).forEach(function (d) { defaults[d.name + "|" + d.scoreText] = true; });
+      var runs = readRuns(), added = 0;
+      parseOldText(old).forEach(function (e) {
+        if (!e.name || !e.scoreText || defaults[e.name + "|" + e.scoreText]) return;
+        var s = parseFloat(e.scoreText);
+        if (!isFinite(s)) return;
+        runs.push({ name: e.name, score: s, date: null });
+        added++;
+      });
+      if (added) writeRuns(runs);
+    }
+    lsSet(MIGRATED_KEY, "1");
+  }
+  try { migrateOnce(); } catch (e) {}
+
+  function loadLocal() { return normalizeRows(readRuns()); }
+
+  /* ---------- world scores ---------- */
+  function configured() { return !!WORKER_URL && WORKER_URL.indexOf("YOUR-WORKER") === -1; }
 
   // Real network fetch. Only call when configured().
   function fetchWorld(limit) {
@@ -108,15 +160,12 @@
       return normalizeRows((data && Array.isArray(data.scores)) ? data.scores : []);
     });
   }
-
-  // Safe loader used by the UI. Placeholder URL => no network, returns the 2011 seed with comingSoon:true.
+  // Safe loader for the UI. Placeholder URL => no network, returns the seed with comingSoon:true.
   function loadWorld(limit) {
     if (!configured()) return Promise.resolve({ rows: normalizeRows(SEED).slice(0, limit || FULL_LIMIT), comingSoon: true });
     return fetchWorld(limit).then(function (rows) { return { rows: rows, comingSoon: false }; });
   }
-
-  // POST a score. Resolves {ok:false, skipped:...} without any network request when the URL is a
-  // placeholder or the name fails the check. Rejects on a network or server error.
+  // POST a score. Resolves {ok:false, skipped:...} with no request when not configured or the name fails.
   function submit(name, score) {
     if (!configured() || !global.fetch) return Promise.resolve({ ok: false, skipped: "not-configured" });
     var bad = validateName(name);
@@ -140,189 +189,179 @@
   function injectStyles() {
     if (document.getElementById(STYLE_ID)) return;
     var mono = "'Courier New',Courier,monospace";
+    var G1 = "#33ff66", G2 = "#1d7a3a";
     var css =
-      /* full-list overlay */
-      "." + P + "overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;" +
-        "background:rgba(0,0,0,.6);padding:12px;box-sizing:border-box}" +
-      "." + P + "box{width:min(440px,100%);max-height:90vh;display:flex;flex-direction:column;background:#000;color:#33ff66;" +
-        "border:3px solid #33ff66;box-shadow:0 0 18px rgba(51,255,102,.45);font:16px/1.4 " + mono + ";" +
-        "padding:12px;box-sizing:border-box;-webkit-user-select:none;user-select:none}" +
-      "." + P + "head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px dashed #33ff66;padding-bottom:6px}" +
-      "." + P + "title{font-weight:bold;letter-spacing:2px;font-size:20px}" +
+      /* shared */
       "." + P + "cursor{display:inline-block;width:.6em;height:1em;background:currentColor;vertical-align:-.15em;margin-left:4px;" +
         "animation:" + P + "blink 1s steps(1,end) infinite}" +
       "@keyframes " + P + "blink{0%,49%{opacity:1}50%,100%{opacity:0}}" +
       "@media (prefers-reduced-motion:reduce){." + P + "cursor{animation:none}}" +
-      "." + P + "close{min-width:44px;min-height:44px;font:bold 20px " + mono + ";color:#33ff66;background:#000;" +
-        "border:2px solid #33ff66;cursor:pointer;touch-action:manipulation}" +
+      /* full-list overlay */
+      "." + P + "overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;" +
+        "background:rgba(0,0,0,.6);padding:12px;box-sizing:border-box}" +
+      "." + P + "box{width:min(460px,100%);max-height:92vh;display:flex;flex-direction:column;background:#000;color:" + G1 + ";" +
+        "border:3px solid " + G1 + ";box-shadow:0 0 18px rgba(51,255,102,.45);font:16px/1.4 " + mono + ";" +
+        "padding:12px;box-sizing:border-box;-webkit-user-select:none;user-select:none}" +
+      "." + P + "head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px dashed " + G1 + ";padding-bottom:6px}" +
+      "." + P + "title{font-weight:bold;letter-spacing:2px;font-size:20px}" +
+      "." + P + "close{min-width:44px;min-height:44px;font:bold 20px " + mono + ";color:" + G1 + ";background:#000;" +
+        "border:2px solid " + G1 + ";cursor:pointer;touch-action:manipulation}" +
       "." + P + "tabs{display:flex;gap:8px;margin:10px 0 6px}" +
-      "." + P + "tab{flex:1;min-height:44px;font:bold 16px " + mono + ";color:#33ff66;background:#000;" +
-        "border:2px solid #1d7a3a;cursor:pointer;touch-action:manipulation}" +
-      "." + P + "tab[aria-pressed=true]{background:#33ff66;color:#000;border-color:#33ff66}" +
+      "." + P + "tab{flex:1;min-height:44px;font:bold 16px " + mono + ";color:" + G1 + ";background:#000;" +
+        "border:2px solid " + G2 + ";cursor:pointer;touch-action:manipulation}" +
+      "." + P + "tab[aria-pressed=true]{background:" + G1 + ";color:#000;border-color:" + G1 + "}" +
+      "." + P + "sortrow{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px}" +
+      "." + P + "sort{min-height:36px;padding:0 12px;font:bold 14px " + mono + ";color:" + G1 + ";background:#000;" +
+        "border:1px solid " + G2 + ";cursor:pointer;touch-action:manipulation}" +
+      "." + P + "sort[aria-pressed=true]{border-color:" + G1 + ";background:#0b3a1a}" +
       "." + P + "note{font-size:12px;opacity:.85;margin:0 0 6px;min-height:1.4em}" +
-      "." + P + "list{overflow:auto;-webkit-overflow-scrolling:touch;margin:0;padding:0;flex:1;min-height:60px}" +
-      "." + P + "row{display:flex;gap:8px;padding:3px 0;border-bottom:1px dotted #1d7a3a;align-items:baseline}" +
-      "." + P + "rank{flex:none;width:2.5em;text-align:right}" +
+      "." + P + "list{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;margin:0;padding:0;flex:1;min-height:80px}" +
+      "." + P + "row{display:flex;gap:8px;padding:3px 0;border-bottom:1px dotted " + G2 + ";align-items:baseline}" +
+      "." + P + "rank{flex:none;width:2.6em;text-align:right}" +
       "." + P + "name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-      "." + P + "date{flex:none;font-size:12px;opacity:.65}" +
-      "." + P + "score{flex:none;text-align:right}" +
-      "." + P + "msg{padding:12px 0;text-align:center}" +
-      /* footer under the game window (title label / game-over strip) */
-      "." + P + "foot{flex:none;display:none;width:100%;justify-content:center;align-items:flex-start;box-sizing:border-box;font-family:" + mono + "}" +
-      "." + P + "built{font:bold 15px/22px " + mono + ";color:#32CD32;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.35);" +
-        "-webkit-user-select:none;user-select:none;pointer-events:none;white-space:nowrap}" +
-      "." + P + "strip{width:min(440px,100%);background:#000;color:#33ff66;border:2px solid #33ff66;box-shadow:0 0 12px rgba(51,255,102,.35);" +
-        "padding:6px 10px 6px;box-sizing:border-box;font:13px/18px " + mono + ";-webkit-user-select:none;user-select:none}" +
-      "." + P + "shead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}" +
-      "." + P + "stitle{font-weight:bold;letter-spacing:2px;font-size:15px}" +
-      "." + P + "more{min-width:88px;min-height:44px;padding:0 12px;font:bold 15px " + mono + ";color:#33ff66;background:#000;" +
-        "border:2px solid #33ff66;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none}" +
-      "." + P + "more:active{background:#33ff66;color:#000}" +
-      "." + P + "slist{min-height:90px}" +
-      "." + P + "slist ." + P + "row{padding:0;height:18px;gap:6px;border-bottom:1px dotted #1d7a3a;overflow:hidden}" +
-      "." + P + "slist ." + P + "rank{width:2em}" +
-      "." + P + "slist ." + P + "msg{padding:0;line-height:90px}" +
-      "." + P + "snote{min-height:18px;font-size:12px;opacity:.9;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}";
+      "." + P + "date{flex:none;font-size:12px;opacity:.7;min-width:4.6em;text-align:right}" +
+      "." + P + "score{flex:none;text-align:right;min-width:4.6em}" +
+      "." + P + "msg{padding:14px 4px;text-align:center}" +
+      /* embedded panel (form coordinates; scales with the game window) */
+      "." + P + "panel{position:absolute;left:6px;top:18px;width:167px;height:305px;z-index:5;box-sizing:border-box;" +
+        "display:flex;flex-direction:column;gap:3px;padding:4px;background:#000;color:" + G1 + ";border:2px solid " + G1 + ";" +
+        "box-shadow:0 0 6px rgba(51,255,102,.35);font-family:" + mono + ";-webkit-user-select:none;user-select:none;cursor:default}" +
+      "." + P + "ptabs{display:flex;gap:3px;flex:none}" +
+      "." + P + "ptab{flex:1;height:24px;padding:0;font:bold 12px/20px " + mono + ";color:" + G1 + ";background:#000;border:1px solid " + G2 + ";" +
+        "cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none}" +
+      "." + P + "ptab[aria-pressed=true]{background:" + G1 + ";color:#000;border-color:" + G1 + "}" +
+      "." + P + "pnote{flex:none;height:14px;font-size:11px;line-height:14px;text-align:center;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      "." + P + "plist{flex:1;min-height:0;overflow:hidden}" +
+      "." + P + "prow{height:41px;box-sizing:border-box;padding:2px 1px 0;border-bottom:1px dotted " + G2 + "}" +
+      "." + P + "pl1{font:bold 15px/19px " + mono + ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      "." + P + "pl2{display:flex;justify-content:space-between;font:13px/17px " + mono + ";opacity:.85;padding-left:1.2em}" +
+      "." + P + "pempty{padding:40px 6px 0;text-align:center;font:13px/18px " + mono + "}" +
+      "." + P + "pmore{flex:none;height:28px;padding:0;font:bold 14px/24px " + mono + ";color:" + G1 + ";background:#000;border:2px solid " + G1 + ";" +
+        "cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none}" +
+      "." + P + "pmore:active{background:" + G1 + ";color:#000}" +
+      /* title-screen line under the game window */
+      "." + P + "foot{flex:none;display:none;width:100%;justify-content:center;align-items:flex-start;box-sizing:border-box;padding:0 6px}" +
+      "." + P + "built{font:bold 15px/21px " + mono + ";color:#32CD32;letter-spacing:.5px;text-align:center;max-width:100%;" +
+        "text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.35);-webkit-user-select:none;user-select:none;pointer-events:none}" +
+      "@media (max-width:420px){." + P + "built{font-size:13px;letter-spacing:0}}";
     var st = document.createElement("style");
     st.id = STYLE_ID;
     st.textContent = css;
     document.head.appendChild(st);
   }
 
-  /* ---------- rendering (names go in via textContent, never innerHTML) ---------- */
+  /* ---------- DOM helpers (names go in via textContent, never innerHTML) ---------- */
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
   }
-  function shortDate(ts) {
-    var d = new Date(ts);
-    if (isNaN(d.getTime())) return "";
-    return d.toISOString().slice(0, 10); // UTC date, same on every device
-  }
-  function renderRows(listEl, list, opts) {
-    opts = opts || {};
-    listEl.textContent = "";
-    var rows = opts.max ? list.slice(0, opts.max) : list;
-    if (!rows.length) { listEl.appendChild(el("div", P + "msg", "No scores yet.")); return; }
-    rows.forEach(function (s, i) {
-      var row = el("div", P + "row");
-      row.appendChild(el("span", P + "rank", (i + 1) + "."));
-      row.appendChild(el("span", P + "name", s.name));
-      if (opts.dates && s.timestamp) row.appendChild(el("span", P + "date", shortDate(s.timestamp)));
-      row.appendChild(el("span", P + "score", (s.scoreText || formatScore(s.score)) + " s"));
-      listEl.appendChild(row);
-    });
-  }
-
-  // Fills containerEl with a top 5 from "local" or "world". Returns a Promise.
-  function renderTop5(containerEl, source) {
-    if (!containerEl) return Promise.resolve();
-    injectStyles();
-    containerEl.textContent = "";
-    var wrap = el("div", P + "slist");
-    containerEl.appendChild(wrap);
-    if (source === "world") {
-      wrap.appendChild(el("div", P + "msg", "Loading world scores..."));
-      return loadWorld(5).then(function (res) {
-        renderRows(wrap, res.rows, { max: 5 });
-      }).catch(function () {
-        wrap.textContent = "";
-        wrap.appendChild(el("div", P + "msg", "World scores unavailable"));
-      });
-    }
-    renderRows(wrap, readLocal(), { max: 5 });
-    return Promise.resolve();
+  function btn(cls, text, onClick) {
+    var b = el("button", cls, text);
+    b.type = "button";
+    b.addEventListener("click", function (e) { e.stopPropagation(); onClick(); });
+    return b;
   }
 
   /* ---------- full-list overlay ---------- */
-  var overlay = null, currentSource = "world", lastFocus = null, loadToken = 0;
+  var overlay = null, ovSource = "world", ovSort = "time", lastFocus = null, loadToken = 0;
 
   function buildOverlay() {
     var ov = el("div", P + "overlay");
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("aria-label", "Scoreboard");
-
     var box = el("div", P + "box");
     var head = el("div", P + "head");
     var title = el("div", P + "title", "SCOREBOARD");
     title.appendChild(el("span", P + "cursor"));
-    var close = el("button", P + "close", "\u00D7");
-    close.type = "button";
+    var close = btn(P + "close", "\u00D7", hide);
     close.setAttribute("aria-label", "Close scoreboard");
-    close.addEventListener("click", hide);
-    head.appendChild(title);
-    head.appendChild(close);
+    head.appendChild(title); head.appendChild(close);
 
     var tabs = el("div", P + "tabs");
-    var tLocal = el("button", P + "tab", "LOCAL");
-    var tWorld = el("button", P + "tab", "WORLD");
-    [tLocal, tWorld].forEach(function (t) { t.type = "button"; });
-    tLocal.addEventListener("click", function () { setSource("local"); });
-    tWorld.addEventListener("click", function () { setSource("world"); });
-    tabs.appendChild(tLocal);
-    tabs.appendChild(tWorld);
+    var tWorld = btn(P + "tab", "WORLD", function () { ovSource = "world"; paintOverlay(); });
+    var tLocal = btn(P + "tab", "LOCAL", function () { ovSource = "local"; paintOverlay(); });
+    tabs.appendChild(tWorld); tabs.appendChild(tLocal);
+
+    var sortRow = el("div", P + "sortrow");
+    sortRow.appendChild(el("span", null, "Sort:"));
+    var sTime = btn(P + "sort", "Time", function () { ovSort = "time"; paintOverlay(); });
+    var sDate = btn(P + "sort", "Date", function () { ovSort = "date"; paintOverlay(); });
+    sTime.title = "Fastest first"; sDate.title = "Newest first";
+    sortRow.appendChild(sTime); sortRow.appendChild(sDate);
+    var sortHint = el("span", P + "date", "");
+    sortRow.appendChild(sortHint);
 
     var note = el("div", P + "note", "");
     var list = el("div", P + "list");
-
-    box.appendChild(head);
-    box.appendChild(tabs);
-    box.appendChild(note);
-    box.appendChild(list);
+    [head, tabs, sortRow, note, list].forEach(function (x) { box.appendChild(x); });
     ov.appendChild(box);
     ov.addEventListener("click", function (e) { if (e.target === ov) hide(); });
-
-    ov._tabs = { local: tLocal, world: tWorld };
-    ov._list = list;
-    ov._note = note;
-    ov._close = close;
+    ov._ = { tWorld: tWorld, tLocal: tLocal, sTime: sTime, sDate: sDate, sortHint: sortHint, note: note, list: list, close: close };
     return ov;
   }
 
-  function setSource(source) {
-    currentSource = source === "local" ? "local" : "world";
+  function fullRows(listEl, rows) {
+    listEl.textContent = "";
+    rows.forEach(function (s, i) {
+      var row = el("div", P + "row");
+      row.appendChild(el("span", P + "rank", (i + 1) + "."));
+      row.appendChild(el("span", P + "name", s.name));
+      row.appendChild(el("span", P + "date", shortDate(s.date)));
+      row.appendChild(el("span", P + "score", s.scoreText + " s"));
+      listEl.appendChild(row);
+    });
+  }
+
+  function paintOverlay() {
     if (!overlay) return;
-    overlay._tabs.local.setAttribute("aria-pressed", currentSource === "local" ? "true" : "false");
-    overlay._tabs.world.setAttribute("aria-pressed", currentSource === "world" ? "true" : "false");
-    var list = overlay._list, token = ++loadToken;
-    if (currentSource === "local") {
-      overlay._note.textContent = "Lower score is better. Local = this browser only.";
-      renderRows(list, readLocal());
+    var u = overlay._, token = ++loadToken;
+    u.tWorld.setAttribute("aria-pressed", ovSource === "world" ? "true" : "false");
+    u.tLocal.setAttribute("aria-pressed", ovSource === "local" ? "true" : "false");
+    u.sTime.setAttribute("aria-pressed", ovSort === "time" ? "true" : "false");
+    u.sDate.setAttribute("aria-pressed", ovSort === "date" ? "true" : "false");
+    u.sortHint.textContent = ovSort === "time" ? "fastest first" : "newest first";
+    u.list.scrollTop = 0;
+    if (ovSource === "local") {
+      var rows = sortRows(loadLocal(), ovSort);
+      u.note.textContent = "Lower score is better. Local = this browser only.";
+      if (!rows.length) { u.list.textContent = ""; u.list.appendChild(el("div", P + "msg", "No local scores yet \u2014 finish a game!")); }
+      else fullRows(u.list, rows);
       return;
     }
-    overlay._note.textContent = configured() ? "Lower score is better. World = everyone who played." : "World scoreboard coming soon! The original 2011 scores:";
-    list.textContent = "";
-    list.appendChild(el("div", P + "msg", "Loading world scores..."));
+    u.note.textContent = configured() ? "Lower score is better. World = everyone who played." : "World scoreboard coming soon! The original 2011 scores:";
+    u.list.textContent = "";
+    u.list.appendChild(el("div", P + "msg", "Loading world scores..."));
     loadWorld(FULL_LIMIT).then(function (res) {
       if (token !== loadToken || !overlay) return;
-      renderRows(list, res.rows, { dates: true });
+      if (!res.rows.length) { u.list.textContent = ""; u.list.appendChild(el("div", P + "msg", "No scores yet.")); return; }
+      fullRows(u.list, sortRows(res.rows, ovSort));
     }).catch(function () {
       if (token !== loadToken || !overlay) return;
-      list.textContent = "";
-      list.appendChild(el("div", P + "msg", "World scores unavailable"));
+      u.list.textContent = "";
+      u.list.appendChild(el("div", P + "msg", "World scores unavailable"));
     });
   }
 
   function onKey(e) {
     if (e.key === "Escape" && overlay) { e.stopPropagation(); e.preventDefault(); hide(); }
   }
-
-  function showFull(source) {
+  // source: "world" | "local"; sort: "time" (fastest first) | "date" (newest first)
+  function showFull(source, sort) {
     injectStyles();
+    ovSource = source === "local" ? "local" : "world";
+    if (sort) ovSort = sort === "date" ? "date" : "time";
     if (!overlay) {
       overlay = buildOverlay();
       lastFocus = document.activeElement;
       document.body.appendChild(overlay);
-      // Window + capture phase, so the game's own key handling never sees this Escape.
-      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keydown", onKey, true); // before the game's own key handling
     }
-    setSource(source || currentSource);
-    overlay._close.focus();
+    paintOverlay();
+    overlay._.close.focus();
   }
-
   function hide() {
     if (!overlay) return;
     window.removeEventListener("keydown", onKey, true);
@@ -330,123 +369,145 @@
     overlay = null;
     if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
     lastFocus = null;
+    refresh();
   }
 
-  /* ---------- game integration: footer under the game window ---------- */
-  var foot = null, screenName = "", footMode = "", pending = null, lastResult = null, footToken = 0;
+  /* ---------- embedded panel inside a form's high-score group box ---------- */
+  var panels = [];
+  var pending = null, lastResult = null;
 
+  function panelRows(listEl, rows) {
+    listEl.textContent = "";
+    rows.slice(0, 5).forEach(function (s, i) {
+      var row = el("div", P + "prow");
+      var l1 = el("div", P + "pl1", (i + 1) + ". " + s.name);
+      l1.title = s.name;
+      var l2 = el("div", P + "pl2");
+      l2.appendChild(el("span", null, s.scoreText + " s"));
+      l2.appendChild(el("span", null, shortDate(s.date)));
+      row.appendChild(l1); row.appendChild(l2);
+      listEl.appendChild(row);
+    });
+  }
+
+  function paintPanel(p) {
+    var token = ++p.token;
+    p.tWorld.setAttribute("aria-pressed", p.tab === "world" ? "true" : "false");
+    p.tLocal.setAttribute("aria-pressed", p.tab === "local" ? "true" : "false");
+    if (p.tab === "local") {
+      var rows = sortRows(loadLocal(), "time");
+      p.note.textContent = rows.length ? "This browser" : "";
+      if (!rows.length) { p.list.textContent = ""; p.list.appendChild(el("div", P + "pempty", "No local scores yet \u2014 finish a game!")); }
+      else panelRows(p.list, rows);
+      return;
+    }
+    p.note.textContent = configured() ? "Lower is better" : "World board coming soon";
+    p.list.textContent = "";
+    p.list.appendChild(el("div", P + "pempty", "Loading..."));
+    function go() {
+      if (token !== p.token) return;
+      loadWorld(5).then(function (res) {
+        if (token !== p.token) return;
+        if (!res.rows.length) { p.list.textContent = ""; p.list.appendChild(el("div", P + "pempty", "No scores yet.")); return; }
+        panelRows(p.list, sortRows(res.rows, "time"));
+        if (p.final && !res.comingSoon && lastResult) {
+          if (lastResult.rank) p.note.textContent = "You're #" + lastResult.rank + " in the world!";
+          else if (lastResult.skipped === "name") p.note.textContent = "Name not eligible for World";
+          else if (lastResult.error) p.note.textContent = "Score not sent (offline?)";
+        }
+      }).catch(function () {
+        if (token !== p.token) return;
+        p.list.textContent = "";
+        p.list.appendChild(el("div", P + "pempty", "World scores unavailable"));
+      });
+    }
+    // On the game-over screen, wait for this game's submit so the new score can show up.
+    if (p.final && pending) pending.then(go, go); else go();
+  }
+
+  function mountPanel(F, isFinal) {
+    if (!F || !F.c || !F.c.gbxHighScores) return;
+    injectStyles();
+    var g = F.c.gbxHighScores, host = g.inner || g.e;
+    if (!host) return;
+    ["lstHighScores", "lblName", "lblScore"].forEach(function (n) { if (F.c[n]) F.c[n].visible = false; });
+    var panel = el("div", P + "panel");
+    panel.setAttribute("role", "region");
+    panel.setAttribute("aria-label", "Scoreboard");
+    // Keep the game's own pointer handling (WinForms-style click/hover) out of the panel.
+    ["pointerdown", "pointerup", "pointermove", "mousedown", "touchstart"].forEach(function (t) {
+      panel.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+    var p = { panel: panel, tab: "world", token: 0, final: !!isFinal };
+    var tabs = el("div", P + "ptabs");
+    p.tWorld = btn(P + "ptab", "World", function () { p.tab = "world"; paintPanel(p); });
+    p.tLocal = btn(P + "ptab", "Local", function () { p.tab = "local"; paintPanel(p); });
+    tabs.appendChild(p.tWorld); tabs.appendChild(p.tLocal);
+    p.note = el("div", P + "pnote", "");
+    p.list = el("div", P + "plist");
+    var more = btn(P + "pmore", "More \u25B8", function () { showFull(p.tab, "time"); });
+    [tabs, p.note, p.list, more].forEach(function (x) { panel.appendChild(x); });
+    host.appendChild(panel);
+    panels = panels.filter(function (q) { return q.panel.isConnected; });
+    panels.push(p);
+    paintPanel(p);
+  }
+
+  // Re-draw any panel on screen (after a local clear, or closing the pop-up).
+  function refresh() {
+    panels = panels.filter(function (q) { return q.panel.isConnected; });
+    panels.forEach(paintPanel);
+  }
+
+  /* ---------- title-screen line under the game window ---------- */
+  var foot = null;
   function ensureFoot() {
     if (foot && foot.parentNode) return foot;
     var wrap = document.querySelector(".stage-wrap");
     if (!wrap || !wrap.parentNode) return null;
     injectStyles();
     foot = el("div", P + "foot");
-    foot.setAttribute("aria-live", "polite");
     wrap.parentNode.insertBefore(foot, wrap.nextSibling);
-    window.addEventListener("resize", onResize);
     return foot;
   }
-
   function setBelow() {
     if (!global.G) return;
     var h = 0;
-    if (foot && foot.style.display !== "none" && foot.parentNode && foot.style.display) {
+    if (foot && foot.parentNode && foot.style.display === "flex") {
       var gap = 8;
       try { gap = parseFloat(getComputedStyle(foot.parentNode).rowGap) || 8; } catch (e) {}
       h = foot.offsetHeight + gap;
     }
     global.G.belowH = h;
   }
-
   function hideFoot() {
-    footToken++;
-    footMode = "";
     if (foot) { foot.style.display = "none"; foot.textContent = ""; }
     if (global.G) global.G.belowH = 0;
   }
-
-  function showTitle() {
+  function showTitleLine() {
     var f = ensureFoot();
     if (!f) return;
-    footToken++;
-    footMode = "title";
     f.textContent = "";
-    var b = el("div", P + "built", "Built in 2011");
+    var b = el("div", P + "built", "\u00A9 2011 David Voland \u00B7 Remastered 2026");
     b.appendChild(el("span", P + "cursor"));
     f.appendChild(b);
     f.style.display = "flex";
     setBelow();
   }
 
-  function compact() { return (window.innerHeight || 800) < 620; }
-
-  function showStrip() {
-    var f = ensureFoot();
-    if (!f) return;
-    var token = ++footToken;
-    var small = compact();
-    footMode = small ? "strip-compact" : "strip";
-    f.textContent = "";
-    var strip = el("div", P + "strip");
-    var head = el("div", P + "shead");
-    var title = el("div", P + "stitle", small ? "SCOREBOARD" : "WORLD TOP 5");
-    title.appendChild(el("span", P + "cursor"));
-    var more = el("button", P + "more", "More \u25B8");
-    more.type = "button";
-    more.addEventListener("click", function () { showFull("world"); });
-    head.appendChild(title);
-    head.appendChild(more);
-    strip.appendChild(head);
-    f.appendChild(strip);
-    f.style.display = "flex";
-    if (small) { setBelow(); return; }
-
-    var list = el("div", P + "slist");
-    var note = el("div", P + "snote", "");
-    strip.appendChild(list);
-    strip.appendChild(note);
-    list.appendChild(el("div", P + "msg", "Loading..."));
-    setBelow();
-
-    function paint() {
-      if (token !== footToken) return;
-      loadWorld(5).then(function (res) {
-        if (token !== footToken) return;
-        renderRows(list, res.rows, { max: 5 });
-        if (res.comingSoon) note.textContent = "World scoreboard coming soon";
-        else if (lastResult && lastResult.skipped === "name") note.textContent = "Your name isn't eligible for the World board";
-        else if (lastResult && lastResult.error) note.textContent = "Couldn't send your score (offline?)";
-        else if (lastResult && lastResult.rank) note.textContent = "You are #" + lastResult.rank + " in the world!";
-      }).catch(function () {
-        if (token !== footToken) return;
-        list.textContent = "";
-        list.appendChild(el("div", P + "msg", "World scores unavailable"));
-      });
-    }
-    // Wait for this game's submit (if any) so the new score can show up in the list.
-    if (pending) pending.then(paint, paint); else paint();
-  }
-
-  function onResize() {
-    if (!foot || foot.style.display === "none") return;
-    if (screenName === "frmFinalScore") {
-      var want = compact() ? "strip-compact" : "strip";
-      if (want !== footMode) { showStrip(); window.dispatchEvent(new Event("resize")); }
-    }
-  }
-
-  // Called by engine.js on every screen change (go) and on exitApp (name "").
-  function onScreen(name) {
-    screenName = name || "";
+  /* ---------- hooks ---------- */
+  function onScreen(name, F) {
     try {
-      if (screenName === "frmTitlePage") showTitle();
-      else if (screenName === "frmFinalScore") showStrip();
-      else hideFoot();
+      if (name === "frmTitlePage") showTitleLine(); else hideFoot();
+      if (name === "frmFinalScore") mountPanel(F || global.currentForm, true);
     } catch (e) { hideFoot(); }
   }
-
-  // Called by logic.js (frmFinalScore) right after the local save. Once per finished game.
+  function onDialog(name, F) {
+    try { if (name === "frmTopScores") mountPanel(F, false); } catch (e) {}
+  }
+  // Right after the game's own local save: record the run locally, then send it to World once.
   function onGameOver(name, score) {
+    try { addRun(name, score); } catch (e) {}
     lastResult = null;
     pending = submit(name, score).then(function (res) { lastResult = res || null; return res; },
       function (err) { lastResult = { ok: false, error: String(err && err.message || err) }; });
@@ -454,18 +515,21 @@
 
   global.Leaderboard = {
     WORKER_URL: WORKER_URL,
-    LOCAL_KEY: LOCAL_KEY,
+    RUNS_KEY: RUNS_KEY,
     SEED: SEED,
     configured: configured,
     validateName: validateName,
-    readLocal: readLocal,
+    loadLocal: loadLocal,
+    hasLocal: hasLocal,
+    clearLocal: clearLocal,
     fetchWorld: fetchWorld,
     loadWorld: loadWorld,
     submit: submit,
-    renderTop5: renderTop5,
     showFull: showFull,
     hide: hide,
+    refresh: refresh,
     onScreen: onScreen,
+    onDialog: onDialog,
     onGameOver: onGameOver
   };
 })(window);
