@@ -67,11 +67,11 @@
     if (!isFinite(v)) return "-";
     return (Math.round(v * 10) / 10).toFixed(1);
   }
-  function shortDate(ts) {               // 6/6/11 (UTC, same on every device); "—" when unknown
+  function shortDate(ts) {               // 6/6/11 (viewer's local time); "—" when unknown
     if (!ts) return "\u2014";
     var d = new Date(ts);
     if (isNaN(d.getTime())) return "\u2014";
-    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "/" + String(d.getUTCFullYear()).slice(-2);
+    return (d.getMonth() + 1) + "/" + d.getDate() + "/" + String(d.getFullYear()).slice(-2);
   }
   function normalizeRows(list) {
     return list.map(function (s) {
