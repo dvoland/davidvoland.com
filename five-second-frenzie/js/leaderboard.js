@@ -322,6 +322,20 @@
     });
   }
 
+  // Keep the pop-up window the same size while the World list reloads (sort or tab toggle):
+  // remember the window's current layout height as a minimum until the new rows are drawn.
+  // Layout pixels (offsetHeight), so the desktop zoom is not affected.
+  function holdSize() {
+    if (!overlay || overlay._.held) return;
+    var win = overlay.firstChild, h = win.offsetHeight;
+    if (h > 0) { win.style.minHeight = h + "px"; overlay._.held = true; }
+  }
+  function releaseSize() {
+    if (!overlay || !overlay._.held) return;
+    overlay.firstChild.style.minHeight = "";
+    overlay._.held = false;
+  }
+
   function paintOverlay() {
     if (!overlay) return;
     var u = overlay._, token = ++loadToken;
@@ -336,19 +350,24 @@
       u.note.textContent = "Lower score is better. Local = this browser only.";
       if (!rows.length) { u.list.textContent = ""; u.list.appendChild(el("div", P + "msg", "No local scores yet \u2014 finish a game!")); }
       else fullRows(u.list, rows);
+      releaseSize(); // local rows are drawn synchronously
       return;
     }
+    // Re-sorting / switching back to World: keep the rows already shown until the new ones arrive,
+    // and hold the window's size meanwhile. Only a first load (nothing shown yet) says "Loading".
+    if (u.list.childNodes.length) holdSize();
+    else { u.list.textContent = ""; u.list.appendChild(el("div", P + "msg", "Loading world scores...")); }
     u.note.textContent = configured() ? "Lower score is better. World = everyone who played." : "World scoreboard coming soon! The original 2011 scores:";
-    u.list.textContent = "";
-    u.list.appendChild(el("div", P + "msg", "Loading world scores..."));
     loadWorld(FULL_LIMIT).then(function (res) {
       if (token !== loadToken || !overlay) return;
-      if (!res.rows.length) { u.list.textContent = ""; u.list.appendChild(el("div", P + "msg", "No scores yet.")); return; }
-      fullRows(u.list, sortRows(res.rows, ovSort));
+      if (!res.rows.length) { u.list.textContent = ""; u.list.appendChild(el("div", P + "msg", "No scores yet.")); }
+      else fullRows(u.list, sortRows(res.rows, ovSort));
+      releaseSize();
     }).catch(function () {
       if (token !== loadToken || !overlay) return;
       u.list.textContent = "";
       u.list.appendChild(el("div", P + "msg", "World scores unavailable"));
+      releaseSize();
     });
   }
 
