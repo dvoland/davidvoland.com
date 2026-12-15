@@ -141,6 +141,15 @@ P.create = function(container){
       e.setAttribute("enterkeyhint","done");
       e.setAttribute("autocomplete","nickname");
       e.setAttribute("autocapitalize","words");
+      // "Anonymous" stays fully selected until the player edits it, so typing replaces it.
+      e._pristine=true;
+      var selAll=function(){ try { e.select(); e.setSelectionRange(0,e.value.length); } catch(_){} };
+      e.addEventListener("input",function(){ e._pristine=false; });
+      e.addEventListener("focus",function(){ if (e._pristine) setTimeout(selAll,0); });
+      e.addEventListener("click",function(){ if (e._pristine) setTimeout(selAll,0); });
+      e.addEventListener("mouseup",function(ev){ if (e._pristine) ev.preventDefault(); }); // keep the selection after a mouse click
+      var ctlForm=this.form;
+      e.addEventListener("keydown",function(ev){ if (ev.key==="Enter"){ ev.preventDefault(); ctlForm.fire("picNextLevel.click"); } });
     }
     var self=this; e.addEventListener("input",function(){ self._text=e.value; }); }
   else if (t==="NumericUpDown"){ e = el("input","ctl numeric",container); e.type="number"; e.min=d.minimum||0; e.max=d.maximum||100; e.value=this._value; var s2=this; e.addEventListener("input",function(){ var v=parseInt(e.value,10); if(!isNaN(v)) s2._value=Math.max(d.minimum||0,Math.min(d.maximum||100,v)); }); e.addEventListener("change",function(){ e.value=s2._value; }); }
@@ -674,15 +683,34 @@ G.focusNameEntry = function(input){
   if (win) win.style.transform = "none";
   try {
     input.focus();
+    input.select();
     if (input.setSelectionRange){ var n=input.value.length; input.setSelectionRange(0, n); }
   } catch(_){}
   try { input.scrollIntoView({block:"center", inline:"nearest"}); } catch(_){}
   requestAnimationFrame(function(){
-    try { input.focus(); if (input.setSelectionRange){ var n2=input.value.length; input.setSelectionRange(0, n2); } } catch(_){}
+    try { input.focus(); if (input._pristine !== false){ input.select(); if (input.setSelectionRange){ var n2=input.value.length; input.setSelectionRange(0, n2); } } } catch(_){}
     holdScale = false;
     fit();
   });
 };
+
+/* iPhone Safari raises the keyboard only when focus() runs inside a tap. The name box appears right after
+   the "Game Over" OK tap (or the last level's tap), so that tap focuses this invisible input first. While
+   an input stays focused the keyboard stays up, and focusNameEntry then hands focus to the name box. */
+var kbProxy=null;
+G.primeKeyboard = function(){
+  if (!COARSE) return;
+  try {
+    if (!kbProxy || !kbProxy.isConnected){
+      kbProxy=document.createElement("input"); kbProxy.type="text"; kbProxy.tabIndex=-1;
+      kbProxy.setAttribute("aria-hidden","true"); kbProxy.setAttribute("autocomplete","off"); kbProxy.setAttribute("autocapitalize","words"); kbProxy.setAttribute("enterkeyhint","done");
+      kbProxy.style.cssText="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;margin:0;pointer-events:none;";
+      document.body.appendChild(kbProxy);
+    }
+    kbProxy.focus({preventScroll:true});
+  } catch(_){}
+};
+function releaseKbProxy(){ if (kbProxy && document.activeElement===kbProxy) { try { kbProxy.blur(); } catch(_){} } }
 
 /* on-screen key bar (mobile) */
 function refreshKeybar(){
@@ -753,10 +781,12 @@ function msgbox(text, title, buttons, icon, opts){
     var list = buttons==="YesNo" ? ["Yes","No"] : ["OK"];
     list.forEach(function(b){ var x=el("button","mb-btn",bt); x.type="button"; x.textContent=b; x.addEventListener("click",function(){
       if (opts && opts.refocus) focusField(opts.refocus);
+      if (title==="U DONE!") G.primeKeyboard(); // still inside the tap: lets the name box raise the iPhone keyboard next
       done(b);
     }); });
-    ov._onkey=function(k){ if (k==="Escape") done(buttons==="YesNo"?"No":"OK"); else done(buttons==="YesNo"?"No":"OK"); };
-    if (!(opts && opts.keepFocus)){ var btns=bt.querySelectorAll("button"); setTimeout(function(){ btns[btns.length-1].focus(); },0); }
+    var dflt = opts && opts.defaultButton; // optional: Enter/Space pick this button (Escape still picks No)
+    ov._onkey=function(k){ if (dflt && (k==="Enter"||k===" ")) done(dflt); else done(buttons==="YesNo"?"No":"OK"); };
+    if (!(opts && opts.keepFocus)){ var btns=bt.querySelectorAll("button"); var fb=btns[btns.length-1]; if (dflt) for (var bi=0;bi<btns.length;bi++) if (btns[bi].textContent===dflt) fb=btns[bi]; setTimeout(function(){ fb.focus(); },0); }
   });
 }
 G.msgbox = msgbox;
@@ -766,6 +796,7 @@ function go(name){
   hideCtx(); stopArrowHold(); G.rcArmed=false; oskExplicit=null; if (rcToggle){ rcToggle.textContent="Right-click mode: off"; rcToggle.classList.remove("on"); }
   while (dialogStack.length) closeDialog(dialogStack[dialogStack.length-1]);
   if (current) current.close();
+  if (name!=="frmFinished") releaseKbProxy();
   var F = new Form(name); current=F; window.currentForm=F;
   stageWrap.innerHTML=""; stageWrap.appendChild(F.mount());
   document.title = "Five Second FrenziE";

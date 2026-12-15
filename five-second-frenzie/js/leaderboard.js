@@ -12,12 +12,14 @@
     - Local runs: localStorage "fiveSecondFrenzie.localRuns" = JSON [{name, score, date}], one entry
       per finished game. The original "fiveSecondFrenzie.topScores" key is still written by the game
       (unchanged) but no longer shown. Real runs found in that old key are imported once (date unknown).
-    - World: sends each finished game to the Worker, once, right after the local save.
+    - World: a finished game is saved locally right away. A message box then shows the rank in this browser and
+      in the world and asks "Post to world leaderboard?" Only Yes sends it to the Worker (once).
 
   Hooks called by the game (all wrapped in try/catch there):
     Leaderboard.onScreen(formName, form)   engine.js go() / exitApp()
     Leaderboard.onDialog(formName, form)   engine.js showDialog()
     Leaderboard.onGameOver(name, score)    logic.js frmFinalScore, right after the local save
+    Leaderboard.askToPost(isOpen)          logic.js frmFinalScore timer: rank message + Yes/No
 
   While WORKER_URL is still the placeholder, NOTHING touches the network: World shows the 2011 seed
   with a small "coming soon" note. Scores are seconds; LOWER is better.
@@ -448,7 +450,10 @@
       loadWorld(5).then(function (res) {
         if (token !== p.token) return;
         if (!res.rows.length) { p.list.textContent = ""; p.list.appendChild(el("div", P + "pempty", "No scores yet.")); return; }
-        panelRows(p.list, sortRows(res.rows, "time"));
+        var shown = res.rows;
+        if (p.final && !res.comingSoon && lastResult && lastResult.entry && !shown.some(function (r) { return r.name === lastResult.entry.name && r.score === Number(lastResult.entry.score) && r.date === lastResult.entry.timestamp; }))
+          shown = shown.concat(normalizeRows([lastResult.entry])); // just posted: show it even if the board read is a moment behind
+        panelRows(p.list, sortRows(shown, "time"));
         if (p.final && !res.comingSoon && lastResult) {
           if (lastResult.rank) p.note.textContent = "You're #" + lastResult.rank + " in the world!";
           else if (lastResult.skipped === "name") p.note.textContent = "Name not eligible for World";
@@ -544,12 +549,98 @@
   function onDialog(name, F) {
     try { if (name === "frmTopScores") mountPanel(F, false); } catch (e) {}
   }
-  // Right after the game's own local save: record the run locally, then send it to World once.
+  /* ---------- end of game: ranks, then ask before posting ---------- */
+  var run = null; // the game just finished: {name, score, browserRank, world: Promise<rows|null>, asked, posting, posted}
+
+  function ordinal(n) {
+    var m100 = n % 100, m10 = n % 10;
+    if (m100 >= 11 && m100 <= 13) return n + "th";
+    return n + (m10 === 1 ? "st" : m10 === 2 ? "nd" : m10 === 3 ? "rd" : "th");
+  }
+  function bestPhrase(rank) { return rank === 1 ? "the best" : "the " + ordinal(rank) + " best"; }
+  function tenths(x) { return Math.round(Number(x) * 10); }
+
+  // Full world list (up to the Worker's cap of 100) with a short timeout. Resolves rows, or null if unreachable.
+  function fetchWorldTimed(limit, ms) {
+    return new Promise(function (resolve) {
+      if (!configured() || !global.fetch) { resolve(null); return; }
+      var done = false, ctl = global.AbortController ? new AbortController() : null;
+      function finish(v) { if (done) return; done = true; clearTimeout(timer); resolve(v); }
+      var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } finish(null); }, ms);
+      var url = WORKER_URL.replace(/\/+$/, "") + "/scores?limit=" + encodeURIComponent(limit);
+      var opts = { method: "GET", cache: "no-store" };
+      if (ctl) opts.signal = ctl.signal;
+      fetch(url, opts).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (data) {
+        finish(normalizeRows((data && Array.isArray(data.scores)) ? data.scores : []));
+      }).catch(function () { finish(null); });
+    });
+  }
+
+  // Right after the game's own local save: record the run locally and work out the ranks.
+  // Nothing is sent to World here; that only happens when the player says Yes (askToPost).
   function onGameOver(name, score) {
-    try { addRun(name, score); } catch (e) {}
-    lastResult = null;
-    pending = submit(name, score).then(function (res) { lastResult = res || null; return res; },
-      function (err) { lastResult = { ok: false, error: String(err && err.message || err) }; });
+    run = null; lastResult = null; pending = null;
+    var n = Math.round(Number(score) * 10) / 10;
+    if (!isFinite(n)) return;
+    var nm = String(name == null ? "" : name).trim() || "Anonymous";
+    var before = readRuns(), t = tenths(n);
+    var browserRank = 1 + before.filter(function (r) { return tenths(r.score) <= t; }).length; // ties go after existing equal scores
+    try { addRun(nm, n); } catch (e) {}
+    run = { name: nm, score: n, browserRank: browserRank, world: fetchWorldTimed(FULL_LIMIT, 4000), asked: false, posting: false, posted: false };
+  }
+
+  function showWorldPanel() {
+    panels = panels.filter(function (q) { return q.panel.isConnected; });
+    panels.forEach(function (p) { if (p.final) p.tab = "world"; paintPanel(p); });
+  }
+
+  function post(r) { // one post at most; the Yes button can be tapped again after a failure only
+    if (r.posting || r.posted) return Promise.resolve();
+    r.posting = true;
+    var G = global.G;
+    return submit(r.name, r.score).then(function (res) {
+      r.posting = false; r.posted = true; lastResult = res || null;
+      showWorldPanel();
+    }, function (err) {
+      r.posting = false;
+      if (err && (err.status === 400 || err.status === 429)) {
+        var why = err.status === 429 ? "Too many scores were sent from your connection just now. Try again in a little while." : "The world leaderboard didn't accept that score (" + (err.message || "rejected") + ").";
+        return G.msgbox(why + "\n\nYour score is still saved in this browser.", "Five Second Frenzie - Top Scores", "OK", "warning");
+      }
+      return G.msgbox("The world leaderboard couldn't be reached. Your score is still saved in this browser.\n\nTry posting again?", "Five Second Frenzie - Top Scores", "YesNo", "question", { defaultButton: "Yes" })
+        .then(function (a) { if (a === "Yes") return post(r); });
+    });
+  }
+
+  // Rank message plus "Post to world leaderboard?" Yes/No. isOpen() says whether the final-score screen is still showing.
+  function askToPost(isOpen) {
+    var r = run, G = global.G;
+    if (!r || r.asked || !G || !G.msgbox) return Promise.resolve();
+    r.asked = true;
+    return r.world.then(function (rows) {
+      if (isOpen && !isOpen()) return;
+      var text = "Congrats, " + r.name + "! This was " + bestPhrase(r.browserRank) + " score in your browser";
+      var canPost = false;
+      if (rows === null) {
+        text += ".\n\nThe world leaderboard couldn't be reached, so this score is only saved in your browser.";
+      } else if (validateName(r.name)) {
+        text += ".\n\nYour name can't go on the world leaderboard, so this score stays in your browser.";
+      } else {
+        var t = tenths(r.score), worldRank = 1 + rows.filter(function (x) { return tenths(x.score) <= t; }).length;
+        if (rows.length >= FULL_LIMIT && worldRank > rows.length) text += ", and it's outside the world's top " + FULL_LIMIT + "!";
+        else text += ", and it's " + bestPhrase(worldRank) + " score in the world!";
+        text += "\n\nPost to world leaderboard?";
+        canPost = true;
+      }
+      var title = "Five Second Frenzie - Top Scores";
+      if (!canPost) return G.msgbox(text, title, "OK", "info");
+      return G.msgbox(text, title, "YesNo", "question", { defaultButton: "Yes" }).then(function (a) {
+        if (a === "Yes") return post(r);
+      });
+    });
   }
 
   global.Leaderboard = {
@@ -569,6 +660,7 @@
     refresh: refresh,
     onScreen: onScreen,
     onDialog: onDialog,
-    onGameOver: onGameOver
+    onGameOver: onGameOver,
+    askToPost: askToPost
   };
 })(window);

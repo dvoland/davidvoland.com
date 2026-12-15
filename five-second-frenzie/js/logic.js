@@ -103,14 +103,14 @@ L.frmFinalScore = function(F){ var G=G_(); var rank=0;
       var old=G.parseScores(G.readScoresText()), me={name:G.playerName, score:total, scoreText:totalTxt}, list=old.slice();
       for (var k=0;k<5;k++){ if (total<=old[k].score && (k===0 || total>old[k-1].score)){ list=old.slice(0,k).concat([me]).concat(old.slice(k,4)); rank=k+1; break; } }
       G.writeScoresText(G.scoresToText(list));
-      try { if (window.Leaderboard) Leaderboard.onGameOver(G.playerName, total); } catch(e){} // adds this run to Local scores, then World submit (no-op until the Worker URL is set)
+      try { if (window.Leaderboard) Leaderboard.onGameOver(G.playerName, total); } catch(e){} // adds this run to Local scores and works out the ranks. Nothing goes to World until the player says Yes.
       var items=[]; list.forEach(function(s,i){ items.push(s.name); items.push(s.scoreText+" Seconds"); if(i<4) items.push("-----------------------"); });
       F.c.lstHighScores.setItems(items); },
     "btnQuit.click":function(){ G.exitApp(); },
     "btnPlayAgain.click":function(){ G.resetGame(); G.clearHS=true; G.levelSelectVisible=true; G.go("frmTitlePage"); },
     "btnAbout.click":function(){ G.showDialog("frmAbout"); }
-  }, tick:{ TimerShowRank:function(){ F.t.TimerShowRank.enabled=false; var ord=["","top","2nd best","3rd best","4th best","5th best"];
-      if (rank) G.msgbox("Congrats, "+G.playerName+"  ! You have the "+ord[rank]+" score!!","Five Second Frenzie - Top Scores","OK","info"); } } };
+  }, tick:{ TimerShowRank:function(){ F.t.TimerShowRank.enabled=false;
+      try { if (window.Leaderboard) Leaderboard.askToPost(function(){ return !F.closed; }); } catch(e){} } } };
 };
 
 /* ============ Level 1: fill the space bar ============ */
