@@ -85,3 +85,13 @@ button,.mb-btn,.tclose{-webkit-appearance:none;appearance:none}
 .closed-title{font-size:22px;font-weight:bold}
 /* About dialog: keep each line on one line (labels are fixed-height boxes; wrapped text was clipped). Scoped to the five frmAbout labels. */
 .ctl[data-name="lblInfo1"],.ctl[data-name="lblInfo1andHalf"],.ctl[data-name="lblInfo2"],.ctl[data-name="lblInfo3"],.ctl[data-name="lblInfo4"]{white-space:nowrap;word-break:normal}
+/* Small link back to davidvoland.com, pinned to the bottom of the screen. #app keeps
+   --siteback-h free below its content so the link never overlaps the game, and the
+   dialog overlays stop above that strip so the link stays visible and tappable. */
+:root{--siteback-h:24px}
+#app{padding-bottom:calc(16px + var(--siteback-h))}
+#app.touch-ui{padding-bottom:calc(40px + env(safe-area-inset-bottom, 0px) + var(--siteback-h))}
+.site-back{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(3px + env(safe-area-inset-bottom, 0px));z-index:10;padding:3px 10px;font:12px/1.3 'Segoe UI',Tahoma,sans-serif;color:rgba(255,255,255,.82);text-decoration:none;white-space:nowrap;border-radius:4px;touch-action:manipulation}
+.site-back:hover,.site-back:focus-visible{color:#fff;text-decoration:underline}
+.mb-overlay,.dlg-overlay{bottom:calc(var(--siteback-h) + env(safe-area-inset-bottom, 0px))}
+@media (max-height:420px){:root{--siteback-h:18px}.site-back{font-size:11px;padding:1px 8px;bottom:calc(2px + env(safe-area-inset-bottom, 0px))}}

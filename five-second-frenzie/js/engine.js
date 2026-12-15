@@ -806,7 +806,9 @@ function applyViewport(){
   app.style.height=Math.round(b.h)+"px";
   app.style.right="auto";
 }
-function fitDialog(F){ var fw=F.w+8, fh=F.h+34; var b=viewportBox(); var sc=Math.min(1.6,(b.w-16)/fw,(b.h-16)/fh); F.win.style.transform="scale("+sc+")"; F.win.style.transformOrigin="center center"; }
+/* Height of the strip at the bottom kept free for the "davidvoland.com" link (0 if the link is absent). */
+function siteBackReserve(){ var a=document.querySelector(".site-back"); if(!a) return 0; var r=a.getBoundingClientRect(); var vh=viewportBox().h; return r.height ? Math.max(0, Math.ceil(vh-r.top)+3) : 0; }
+function fitDialog(F){ var fw=F.w+8, fh=F.h+34; var b=viewportBox(); var sc=Math.min(1.6,(b.w-16)/fw,(b.h-16-siteBackReserve())/fh); F.win.style.transform="scale("+sc+")"; F.win.style.transformOrigin="center center"; }
 function exitApp(){
   if (current) current.close(); current=null; stageWrap.innerHTML=""; keybar.innerHTML=""; keybar.style.display="none";
   var d=el("div","closed",stageWrap); el("div","closed-title",d).textContent="Five Second FrenziE has closed.";

@@ -381,10 +381,13 @@
     if (scaled) { var m = /scale\(([\d.]+)\)/.exec(scaled.style.transform || ""); if (m) want = parseFloat(m[1]) || 1; }
     want = Math.max(1, Math.min(1.6, want));
     var natW = win.offsetWidth || 460;
-    var s = Math.min(want, (vw - 24) / natW);
-    if (s > 1.001) {
+    var back = document.querySelector(".site-back"), rb = 0;
+    if (back) { var br = back.getBoundingClientRect(); if (br.height) rb = Math.max(0, Math.ceil(vh - br.top) + 3); } // strip kept for the back link
+    overlay.style.bottom = rb ? rb + "px" : "";
+    var s = Math.min(want, (vw - 24) / natW, (vh - rb - 24) / (win.offsetHeight || 1));
+    if (s > 1.001 || (rb && s < 0.999)) { // also shrink below 1 when the back-link strip leaves too little height
       win.style.width = Math.min(460, (vw - 24) / s) + "px";
-      win.style.maxHeight = ((vh - 24) / s) + "px";
+      win.style.maxHeight = ((vh - rb - 24) / s) + "px";
       // zoom, not transform: a transform on .win makes Chrome paint its drop shadow as a hard
       // dark rectangle.
       win.style.zoom = String(s);
